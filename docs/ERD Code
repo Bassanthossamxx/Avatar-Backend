@@ -1,0 +1,187 @@
+////////////////////////////////////////////////////
+// PLANS
+////////////////////////////////////////////////////
+
+Table plans {
+  id uuid [pk]
+  type enum('free','starter','pro','enterprise')
+  price int                       // plan price
+  max_admins int                  // how many admins allowed
+  max_documents int               // document limit
+  max_vectors int                 // vector limit
+  features jsonb                  // extra features
+  created_at timestamp
+}
+
+////////////////////////////////////////////////////
+// SUBSCRIPTIONS
+////////////////////////////////////////////////////
+
+Table subscriptions {
+  id uuid [pk]
+
+  // Links
+  business_id uuid [ref: > businesses.id]
+  plan_id uuid [ref: > plans.id]
+
+  // Lifecycle
+  status enum('active','expired','cancelled','pending')
+  start_date timestamp
+  end_date timestamp
+
+  // Payment info stored here (no payments table)
+  amount_paid int
+  payment_method enum('credit_card','bank_transfer','paypal','cash')
+  payment_date timestamp
+  transaction_id varchar(255)
+
+  created_at timestamp
+}
+
+////////////////////////////////////////////////////
+// BUSINESS
+////////////////////////////////////////////////////
+
+Table businesses {
+  id uuid [pk]
+
+  // Identity
+  name_en varchar(255)
+  name_ar varchar(255)
+  legal_name_en varchar(255)
+  legal_name_ar varchar(255)
+
+  // Official Registration
+  tax_number varchar(100)
+  commercial_register_number varchar(100)
+
+  // Contact
+  email varchar(255)
+  phone varchar(50)
+  domain_url varchar(255)
+
+  // Address
+  country varchar(100)
+  city varchar(100)
+  address_line varchar(255)
+  postal_code varchar(20)
+
+  // Business Category
+  business_type varchar(100)
+  industry varchar(100)
+
+  // Plan
+  plan_id uuid [ref: > plans.id]
+  current_subscription_id uuid [ref: > subscriptions.id, null]
+  plan_status enum('active','inactive','pending')
+  max_admins int
+
+  // System
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+}
+
+////////////////////////////////////////////////////
+// ADMINS
+////////////////////////////////////////////////////
+
+Table business_admins {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
+  full_name varchar(255)
+  email varchar(255) [unique]
+  password_hash varchar(255)
+  role enum('owner','admin','support') [default:'admin']
+  is_active boolean [default:true]
+  created_at timestamp
+  updated_at timestamp
+}
+
+////////////////////////////////////////////////////
+// KNOWLEDGE BASE (FILES)
+////////////////////////////////////////////////////
+
+Table knowledge_documents {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
+  title varchar(255)
+  file_path varchar(1000)
+  file_type varchar(50)
+  file_size_bytes bigint
+  status enum('uploaded','processing','ready','error') [default:'uploaded']
+  uploaded_by uuid [ref: > business_admins.id]
+  created_at timestamp
+}
+
+////////////////////////////////////////////////////
+// DYNAMIC QUESTIONS
+////////////////////////////////////////////////////
+
+Table question_templates {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id, null] // null = global template
+  input_type enum('text','textarea','select','multi_select','checkbox','number','date')
+  required boolean [default:false]
+  label_en varchar(255)
+  label_ar varchar(255)
+  hint_en text
+  hint_ar text
+  options jsonb
+  order_index int [default:0]
+  created_by uuid [ref: > business_admins.id]
+  created_at timestamp
+}
+
+Table question_answers {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
+  question_id uuid [ref: > question_templates.id]
+  admin_id uuid [ref: > business_admins.id, null]
+  answer_text text
+  answer_json jsonb
+  created_at timestamp
+}
+
+////////////////////////////////////////////////////
+// VECTOR STORE (NO CHUNKS TABLE)
+////////////////////////////////////////////////////
+
+Table vectors {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
+  vector_id varchar(255)        // unique ID from AI Core
+  embedding vector              // pgvector
+  metadata jsonb                // must include "text"
+  created_at timestamp
+}
+
+////////////////////////////////////////////////////
+// SESSIONS
+////////////////////////////////////////////////////
+
+Table admin_sessions {
+  id uuid [pk]
+  admin_id uuid [ref: > business_admins.id]
+  token varchar(255) [unique]
+  device_id varchar(255)
+  ip_address varchar(100)
+  active boolean [default:true]
+  created_at timestamp
+  last_used timestamp
+}
+
+////////////////////////////////////////////////////
+// NOTIFICATIONS
+////////////////////////////////////////////////////
+
+Table notifications {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id, null]
+  admin_id uuid [ref: > business_admins.id, null]
+  title_en varchar(255)
+  title_ar varchar(255)
+  body_en text
+  body_ar text
+  read boolean [default:false]
+  created_at timestamp
+}
