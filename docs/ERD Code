@@ -1,44 +1,4 @@
 ////////////////////////////////////////////////////
-// PLANS
-////////////////////////////////////////////////////
-
-Table plans {
-  id uuid [pk]
-  type enum('free','starter','pro','enterprise')
-  price int                       // plan price
-  max_admins int                  // how many admins allowed
-  max_documents int               // document limit
-  max_vectors int                 // vector limit
-  features jsonb                  // extra features
-  created_at timestamp
-}
-
-////////////////////////////////////////////////////
-// SUBSCRIPTIONS
-////////////////////////////////////////////////////
-
-Table subscriptions {
-  id uuid [pk]
-
-  // Links
-  business_id uuid [ref: > businesses.id]
-  plan_id uuid [ref: > plans.id]
-
-  // Lifecycle
-  status enum('active','expired','cancelled','pending')
-  start_date timestamp
-  end_date timestamp
-
-  // Payment info stored here (no payments table)
-  amount_paid int
-  payment_method enum('credit_card','bank_transfer','paypal','cash')
-  payment_date timestamp
-  transaction_id varchar(255)
-
-  created_at timestamp
-}
-
-////////////////////////////////////////////////////
 // BUSINESS
 ////////////////////////////////////////////////////
 
@@ -70,10 +30,12 @@ Table businesses {
   business_type varchar(100)
   industry varchar(100)
 
-  // Plan
-  plan_id uuid [ref: > plans.id]
-  current_subscription_id uuid [ref: > subscriptions.id, null]
-  plan_status enum('active','inactive','pending')
+  // Business Payment (manual)
+  amount_paid int
+  payment_method enum('credit_card','bank_transfer','cash')
+  payment_date timestamp
+
+  // Admin limit
   max_admins int
 
   // System
@@ -90,8 +52,8 @@ Table business_admins {
   business_id uuid [ref: > businesses.id]
   full_name varchar(255)
   email varchar(255) [unique]
-  password_hash varchar(255)
-  role enum('owner','admin','support') [default:'admin']
+  password varchar(255)
+  role enum('owner','admin') [default:'admin']
   is_active boolean [default:true]
   created_at timestamp
   updated_at timestamp
@@ -119,14 +81,11 @@ Table knowledge_documents {
 
 Table question_templates {
   id uuid [pk]
-  business_id uuid [ref: > businesses.id, null] // null = global template
-  input_type enum('text','textarea','select','multi_select','checkbox','number','date')
+  business_id uuid [ref: > businesses.id, null]
+  input_type text
   required boolean [default:false]
   label_en varchar(255)
   label_ar varchar(255)
-  hint_en text
-  hint_ar text
-  options jsonb
   order_index int [default:0]
   created_by uuid [ref: > business_admins.id]
   created_at timestamp
@@ -143,15 +102,15 @@ Table question_answers {
 }
 
 ////////////////////////////////////////////////////
-// VECTOR STORE (NO CHUNKS TABLE)
+// VECTOR STORE
 ////////////////////////////////////////////////////
 
 Table vectors {
   id uuid [pk]
   business_id uuid [ref: > businesses.id]
-  vector_id varchar(255)        // unique ID from AI Core
-  embedding vector              // pgvector
-  metadata jsonb                // must include "text"
+  vector_id varchar(255)
+  embedding vector
+  metadata jsonb
   created_at timestamp
 }
 
