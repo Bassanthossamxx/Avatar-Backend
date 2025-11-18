@@ -136,7 +136,6 @@ Table admin_sessions {
 Table notifications {
   id uuid [pk]
   business_id uuid [ref: > businesses.id, null]
-  admin_id uuid [ref: > business_admins.id, null]
   title_en varchar(255)
   title_ar varchar(255)
   body_en text
