@@ -1,10 +1,9 @@
 from pathlib import Path
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-
 import os
 from dotenv import load_dotenv
+from urllib.parse import urlparse, parse_qsl
 
+BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(os.fspath(BASE_DIR / '.env'))
 SECRET_KEY = os.getenv('SECRET_KEY')
 DEBUG = os.getenv('DEBUG', False)
@@ -22,8 +21,9 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'drf_spectacular',
     'pgvector.django',
-    'apps.clients',
+    'apps.business',
     'apps.knowledge'
 ]
 
@@ -57,10 +57,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Add these at the top of your settings.py
-import os
-from dotenv import load_dotenv
-from urllib.parse import urlparse, parse_qsl
 
 load_dotenv()
 
@@ -76,6 +72,17 @@ DATABASES = {
         'PORT': 5432,
         'OPTIONS': dict(parse_qsl(tmpPostgres.query)),
     }
+}
+
+# REST framework & schema
+REST_FRAMEWORK = {
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Avatar Backend API',
+    'DESCRIPTION': 'API for storing and querying vectorized knowledge & Dashboard system',
+    'VERSION': '1.0.0',
 }
 
 # Password validation
