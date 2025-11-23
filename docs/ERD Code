@@ -21,14 +21,13 @@ Table businesses {
   domain_url varchar(255)
 
   // Address
-  country varchar(100)
+  country varchar(100l)
   city varchar(100)
   address_line varchar(255)
   postal_code varchar(20)
 
   // Business Category
-  business_type varchar(100)
-  industry varchar(100)
+  business_category varchoices()
 
   // Business Payment (manual)
   amount_paid int

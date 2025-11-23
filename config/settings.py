@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import timedelta
 import os
 from dotenv import load_dotenv
 from urllib.parse import urlparse, parse_qsl
@@ -23,8 +24,10 @@ INSTALLED_APPS = [
     'rest_framework',
     'drf_spectacular',
     'pgvector.django',
+    'rest_framework_simplejwt.token_blacklist',
     'apps.business',
-    'apps.knowledge'
+    'apps.knowledge',
+    'apps.core'
 ]
 
 MIDDLEWARE = [
@@ -77,12 +80,27 @@ DATABASES = {
 # REST framework & schema
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    'DEFAULT_AUTHENTICATION_CLASSES': (
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ),
+}
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ROTATE_REFRESH_TOKENS': False,
+    'BLACKLIST_AFTER_ROTATION': True,
+    'ALGORITHM': 'HS256',
+    'SIGNING_KEY': SECRET_KEY,
+    'AUTH_HEADER_TYPES': ('Bearer',),
 }
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Avatar Backend API',
     'DESCRIPTION': 'API for storing and querying vectorized knowledge & Dashboard system',
     'VERSION': '1.0.0',
+    'SERVE_AUTHENTICATION': ['rest_framework_simplejwt.authentication.JWTAuthentication'],
+    'SECURITY': [{'BearerAuth': []}],
 }
 
 # Password validation

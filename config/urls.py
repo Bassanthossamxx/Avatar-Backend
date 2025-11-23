@@ -12,5 +12,6 @@ urlpatterns = [
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 
     # App routes
+    path('api/', include(('apps.core.urls', 'core'), namespace='core')),
     path("ai/vectors/", include("apps.knowledge.urls")),
 ]
