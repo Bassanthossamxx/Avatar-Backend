@@ -8,8 +8,8 @@ from .views import (
 
 urlpatterns = [
     path('business/', BusinessListCreateView.as_view(), name='business-list'),
-    path('business/<uuid:id>/', BusinessDetailView.as_view(), name='business-detail'),
+    path('business/<int:id>/', BusinessDetailView.as_view(), name='business-detail'),
 
-    path('payments/', PaymentListCreateView.as_view(), name='payment-list'),
-    path('payments/<int:id>/', PaymentDetailView.as_view(), name='payment-detail'),
+    path('business/payments/', PaymentListCreateView.as_view(), name='payment-list'),
+    path('business/payments/<int:id>/', PaymentDetailView.as_view(), name='payment-detail'),
 ]
