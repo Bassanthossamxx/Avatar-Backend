@@ -26,7 +26,8 @@ INSTALLED_APPS = [
     'pgvector.django',
     'rest_framework_simplejwt.token_blacklist',
     'apps.business',
-    'apps.knowledge',
+    'apps.vectors',
+    'apps.knowledge'
     'apps.core'
 ]
 
@@ -99,7 +100,7 @@ SIMPLE_JWT = {
 
 SPECTACULAR_SETTINGS = {
     'TITLE': 'Avatar Backend API',
-    'DESCRIPTION': 'API for storing and querying vectorized knowledge & Dashboard system',
+    'DESCRIPTION': 'API for storing and querying vectorized vectors & Dashboard system',
     'VERSION': '1.0.0',
     'SERVE_AUTHENTICATION': ['rest_framework_simplejwt.authentication.JWTAuthentication'],
     'SECURITY': [{'BearerAuth': []}],
