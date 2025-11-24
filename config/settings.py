@@ -25,9 +25,10 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'pgvector.django',
     'rest_framework_simplejwt.token_blacklist',
+    'django_filters',
     'apps.business',
     'apps.vectors',
-    'apps.knowledge'
+    'apps.knowledge',
     'apps.core'
 ]
 

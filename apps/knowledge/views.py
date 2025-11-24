@@ -1,3 +1,176 @@
-from django.shortcuts import render
+from rest_framework.generics import (
+    ListAPIView,
+    ListCreateAPIView,
+    RetrieveUpdateDestroyAPIView,
+)
+from rest_framework.permissions import IsAuthenticated
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.filters import SearchFilter, OrderingFilter
+from rest_framework.response import Response
+from rest_framework import status
+from django.db import transaction
 
-# Create your views here.
+from config.permissions import IsSuperUser
+from .models import QuestionTemplate, QuestionAnswer, KnowledgeDocument
+from .serializers import (
+    QuestionTemplateSerializer,
+    QuestionAnswerSerializer,
+    KnowledgeDocumentSerializer,
+)
+from .serializers import BulkAnswerSerializer, BulkAnswerItemSerializer
+from .serializers import KnowledgeMultiUploadSerializer
+
+
+# -------------------------------------------------------------------
+# QUESTION TEMPLATES (READ ONLY)
+# -------------------------------------------------------------------
+class QuestionTemplateListView(ListAPIView):
+    queryset = QuestionTemplate.objects.all().order_by("order_index", "id")
+    serializer_class = QuestionTemplateSerializer
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields = ["input_type", "required"]
+    search_fields = ["label_en", "label_ar"]
+    ordering_fields = ["order_index", "created_at"]
+
+
+class QuestionTemplateDetailView(RetrieveUpdateDestroyAPIView):
+    queryset = QuestionTemplate.objects.all()
+    serializer_class = QuestionTemplateSerializer
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+
+# -------------------------------------------------------------------
+# QUESTION ANSWERS (BULK + LIST + DETAIL)
+# -------------------------------------------------------------------
+class QuestionAnswerListCreateView(ListCreateAPIView):
+    queryset = QuestionAnswer.objects.all().order_by("-created_at")
+    serializer_class = QuestionAnswerSerializer  # default for GET list
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields = ["business", "question"]
+    search_fields = ["answer_text"]
+    ordering_fields = ["created_at"]
+
+    def get_serializer_class(self):
+        """Use bulk serializer only for POST."""
+        if self.request.method == "POST":
+            return BulkAnswerSerializer
+        return QuestionAnswerSerializer
+
+    def create(self, request, *args, **kwargs):
+        """
+        Bulk create format:
+        {
+            "business": 1,
+            "answers": [
+                { "question": 1, "answer_text": "..."},
+                { "question": 2, "answer_boolean": true }
+            ]
+        }
+        """
+        serializer = BulkAnswerSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        business_id = serializer.validated_data["business"]
+        answers_data = serializer.validated_data["answers"]
+
+        created_answers = []
+
+        with transaction.atomic():
+            for item in answers_data:
+                q = QuestionTemplate.objects.get(id=item["question"])
+
+                if q.input_type in ["text", "textarea"]:
+                    ans = QuestionAnswer.objects.create(
+                        business_id=business_id,
+                        question=q,
+                        answer_text=item.get("answer_text", ""),
+                        answer_boolean=None,
+                    )
+                else:
+                    ans = QuestionAnswer.objects.create(
+                        business_id=business_id,
+                        question=q,
+                        answer_text="",
+                        answer_boolean=item.get("answer_boolean"),
+                    )
+
+                created_answers.append(ans)
+
+        return Response(
+            QuestionAnswerSerializer(created_answers, many=True).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class QuestionAnswerDetailView(RetrieveUpdateDestroyAPIView):
+    queryset = QuestionAnswer.objects.all()
+    serializer_class = QuestionAnswerSerializer
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+
+# -------------------------------------------------------------------
+# KNOWLEDGE DOCUMENTS (MULTI FILE UPLOAD)
+# -------------------------------------------------------------------
+class KnowledgeDocumentListCreateView(ListCreateAPIView):
+    queryset = KnowledgeDocument.objects.all().order_by("-created_at")
+    serializer_class = KnowledgeDocumentSerializer  # default for GET
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_fields = ["business", "status"]
+    search_fields = ["title"]
+    ordering_fields = ["created_at", "file_size_bytes"]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return KnowledgeMultiUploadSerializer
+        return KnowledgeDocumentSerializer
+
+    def post(self, request, *args, **kwargs):
+        serializer = KnowledgeMultiUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        business_id = serializer.validated_data["business"]
+        files = request.FILES.getlist("files")
+
+        created_docs = []
+
+        for file in files:
+            try:
+                doc = KnowledgeDocument.objects.create(
+                    business_id=business_id,
+                    file=file,
+                    title=file.name,
+                    file_type=file.name.split(".")[-1].lower(),
+                    file_size_bytes=file.size,
+                    status="ready",
+                )
+                created_docs.append(doc)
+            except Exception:
+                error_doc = KnowledgeDocument.objects.create(
+                    business_id=business_id,
+                    file=file,
+                    title=file.name,
+                    status="error",
+                )
+                created_docs.append(error_doc)
+
+        return Response(
+            KnowledgeDocumentSerializer(created_docs, many=True).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class KnowledgeDocumentDetailView(RetrieveUpdateDestroyAPIView):
+    queryset = KnowledgeDocument.objects.all()
+    serializer_class = KnowledgeDocumentSerializer
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    def perform_destroy(self, instance):
+        if instance.file:
+            instance.file.delete(save=False)
+        instance.delete()

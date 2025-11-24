@@ -12,8 +12,8 @@ class VectorEntry(models.Model):
 
     vector_id = models.CharField(max_length=255)
 
-    # change embedding dimension (waiting for AI dev)
-    embedding = VectorField(dimensions=4)
+    #openai04-small
+    embedding = VectorField(dimensions=1536)
 
     metadata = models.JSONField(default=dict)
 
