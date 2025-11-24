@@ -2,7 +2,9 @@ from rest_framework import serializers
 from .models import QuestionTemplate, QuestionAnswer, KnowledgeDocument
 
 
-# Question Templates (List only)
+
+# QUESTION TEMPLATES (READ ONLY)
+
 class QuestionTemplateSerializer(serializers.ModelSerializer):
     class Meta:
         model = QuestionTemplate
@@ -18,7 +20,9 @@ class QuestionTemplateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
 
-# Individual Answer Serializer (For GET / PATCH / DELETE)
+
+# INDIVIDUAL ANSWERS (GET / PATCH / DELETE)
+
 class QuestionAnswerSerializer(serializers.ModelSerializer):
     class Meta:
         model = QuestionAnswer
@@ -33,23 +37,37 @@ class QuestionAnswerSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "created_at"]
 
     def validate(self, data):
-        question = data.get("question")
+        # Use instance.question when PATCH does not supply question
+        question = data.get("question") or getattr(self.instance, "question", None)
+
+        if question is None:
+            raise serializers.ValidationError("Question is required.")
+
         input_type = question.input_type
 
+        # Determine answer values using new data or old instance data
+        answer_text = data.get("answer_text", getattr(self.instance, "answer_text", None))
+        answer_boolean = data.get(
+            "answer_boolean", getattr(self.instance, "answer_boolean", None)
+        )
+
+        # Validation logic based on template type
         if input_type in ["text", "textarea"]:
-            if not data.get("answer_text"):
+            if not answer_text:
                 raise serializers.ValidationError("Text answer is required.")
             data["answer_boolean"] = None
 
         elif input_type == "boolean":
-            if data.get("answer_boolean") is None:
+            if answer_boolean is None:
                 raise serializers.ValidationError("Boolean answer is required.")
             data["answer_text"] = ""
 
         return data
 
 
-# BULK ANSWER SERIALIZERS
+
+# BULK ANSWERS (POST ONLY)
+
 class BulkAnswerItemSerializer(serializers.Serializer):
     question = serializers.IntegerField()
     answer_text = serializers.CharField(required=False, allow_blank=True)
@@ -64,10 +82,8 @@ class BulkAnswerSerializer(serializers.Serializer):
         business_id = data["business"]
         answers = data["answers"]
 
-        # Extract question IDs from payload
         provided_ids = {item["question"] for item in answers}
 
-        # Required questions
         required_templates = QuestionTemplate.objects.filter(required=True)
         required_ids = set(required_templates.values_list("id", flat=True))
 
@@ -77,7 +93,6 @@ class BulkAnswerSerializer(serializers.Serializer):
                 "missing_required": list(missing_required)
             })
 
-        # Validate type correctness
         for item in answers:
             try:
                 q = QuestionTemplate.objects.get(id=item["question"])
@@ -100,15 +115,19 @@ class BulkAnswerSerializer(serializers.Serializer):
 
         return data
 
-# Knowledge Documents
+
+# KNOWLEDGE DOCUMENTS
+
 class KnowledgeDocumentSerializer(serializers.ModelSerializer):
+    file_url = serializers.SerializerMethodField()
+
     class Meta:
         model = KnowledgeDocument
         fields = [
             "id",
             "business",
             "title",
-            "file",
+            "file_url",
             "file_type",
             "file_size_bytes",
             "status",
@@ -120,6 +139,12 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
             "status",
             "created_at",
         ]
+
+    def get_file_url(self, obj):
+        request = self.context.get("request")
+        if request:
+            return request.build_absolute_uri(obj.file.url)
+        return obj.file.url
 
 
 class KnowledgeMultiUploadSerializer(serializers.Serializer):

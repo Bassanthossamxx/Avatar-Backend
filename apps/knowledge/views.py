@@ -41,9 +41,8 @@ class QuestionTemplateDetailView(RetrieveUpdateDestroyAPIView):
     permission_classes = [IsAuthenticated, IsSuperUser]
 
 
-# -------------------------------------------------------------------
 # QUESTION ANSWERS (BULK + LIST + DETAIL)
-# -------------------------------------------------------------------
+
 class QuestionAnswerListCreateView(ListCreateAPIView):
     queryset = QuestionAnswer.objects.all().order_by("-created_at")
     serializer_class = QuestionAnswerSerializer  # default for GET list
@@ -114,10 +113,9 @@ class QuestionAnswerDetailView(RetrieveUpdateDestroyAPIView):
 
 # -------------------------------------------------------------------
 # KNOWLEDGE DOCUMENTS (MULTI FILE UPLOAD)
-# -------------------------------------------------------------------
 class KnowledgeDocumentListCreateView(ListCreateAPIView):
     queryset = KnowledgeDocument.objects.all().order_by("-created_at")
-    serializer_class = KnowledgeDocumentSerializer  # default for GET
+    serializer_class = KnowledgeDocumentSerializer
     permission_classes = [IsAuthenticated, IsSuperUser]
 
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -159,16 +157,22 @@ class KnowledgeDocumentListCreateView(ListCreateAPIView):
                 )
                 created_docs.append(error_doc)
 
+        # IMPORTANT: Add context={"request": request}
         return Response(
-            KnowledgeDocumentSerializer(created_docs, many=True).data,
+            KnowledgeDocumentSerializer(
+                created_docs, many=True, context={"request": request}
+            ).data,
             status=status.HTTP_201_CREATED,
         )
-
 
 class KnowledgeDocumentDetailView(RetrieveUpdateDestroyAPIView):
     queryset = KnowledgeDocument.objects.all()
     serializer_class = KnowledgeDocumentSerializer
     permission_classes = [IsAuthenticated, IsSuperUser]
+
+    def get_serializer(self, *args, **kwargs):
+        kwargs['context'] = {"request": self.request}
+        return super().get_serializer(*args, **kwargs)
 
     def perform_destroy(self, instance):
         if instance.file:
