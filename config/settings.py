@@ -30,7 +30,7 @@ INSTALLED_APPS = [
     'apps.vectors',
     'apps.knowledge',
     'apps.admins',
-    'apps.core'
+    'apps.core',
 ]
 
 MIDDLEWARE = [

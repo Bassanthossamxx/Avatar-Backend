@@ -1,3 +1,187 @@
-from django.shortcuts import render
+import uuid
+from django.utils import timezone
+from django.shortcuts import get_object_or_404
 
-# Create your views here.
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status, permissions
+from rest_framework_simplejwt.tokens import RefreshToken, AccessToken, TokenError
+
+from config.permissions import IsSuperUser
+from .models import BusinessAdmin, AdminSession
+from .serializers import (
+    AdminCreateSerializer,
+    AdminSerializer,
+    AdminSessionSerializer
+)
+
+
+# -----------------------------------------------------------
+# Helper: decode admin from access token
+# -----------------------------------------------------------
+def get_admin_from_request(request):
+    auth = request.headers.get("Authorization", "")
+    if not auth.startswith("Bearer "):
+        return None
+
+    try:
+        token = auth.split(" ")[1]
+        payload = AccessToken(token)
+        admin_id = payload.get("admin_id", None)
+        if not admin_id:
+            return None
+
+        admin = BusinessAdmin.objects.filter(id=admin_id, is_active=True).first()
+        return admin
+    except Exception:
+        return None
+
+
+# ===================================================================
+# CREATE ADMIN (Superuser Only)
+# ===================================================================
+class AdminCreateView(APIView):
+    permission_classes = [IsSuperUser]
+
+    def post(self, request):
+        serializer = AdminCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        admin = serializer.save()
+
+        return Response(
+            {
+                "detail": "Admin created successfully",
+                "admin": AdminSerializer(admin).data
+            },
+            status=201
+        )
+
+
+# ===================================================================
+# ADMIN LOGIN — Single Device Only
+# ===================================================================
+class AdminLoginView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        email = request.data.get("email")
+        password = request.data.get("password")
+
+        if not email or not password:
+            return Response({"detail": "email and password required"}, status=400)
+
+        admin = BusinessAdmin.objects.filter(email=email, is_active=True).first()
+        if not admin or not admin.check_password(password):
+            return Response({"detail": "Invalid email or password"}, status=400)
+
+        # Device fingerprint
+        ip = request.META.get("REMOTE_ADDR", "")
+        ua = request.META.get("HTTP_USER_AGENT", "")
+        device_id = f"{ip}:{ua}"
+
+        # Single device enforcement
+        active = AdminSession.objects.filter(admin=admin, is_active=True).first()
+
+        if active and active.device_id != device_id:
+            return Response(
+                {"detail": "Admin already logged in on another device."},
+                status=409
+            )
+
+        if active:
+            active.is_active = False
+            active.save(update_fields=["is_active"])
+
+        # New session
+        session_token = uuid.uuid4().hex
+        AdminSession.objects.create(
+            admin=admin,
+            token=session_token,
+            device_id=device_id,
+            ip_address=ip,
+            user_agent=ua,
+            is_active=True
+        )
+
+        # JWT
+        refresh = RefreshToken()
+        refresh["admin_id"] = admin.id
+        access = refresh.access_token
+
+        device_count = AdminSession.objects.filter(admin=admin, is_active=True).count()
+
+        return Response(
+            {
+                "access": str(access),
+                "refresh": str(refresh),
+                "device_count": device_count,
+                "admin": {
+                    "id": admin.id,
+                    "full_name": admin.full_name,
+                    "email": admin.email,
+                    "business": admin.business_id,
+                }
+            },
+            status=200
+        )
+# ===================================================================
+# ADMIN LOGOUT
+class AdminLogoutView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        refresh_token = request.data.get("refresh")
+        if not refresh_token:
+            return Response({"detail": "refresh token required"}, status=400)
+
+        try:
+            rt = RefreshToken(refresh_token)
+            admin_id = rt.get("admin_id")
+            rt.blacklist()
+        except Exception:
+            return Response({"detail": "Invalid refresh token"}, status=400)
+
+        # End session
+        AdminSession.objects.filter(admin_id=admin_id).update(is_active=False)
+
+        return Response({"detail": "Logged out successfully"}, status=205)
+# ADMIN PROFILE (GET only)
+class AdminProfileView(APIView):
+
+    def get(self, request):
+        admin = get_admin_from_request(request)
+        if not admin:
+            return Response({"detail": "Not authenticated"}, status=401)
+
+        return Response(AdminSerializer(admin).data)
+
+
+# LIST ADMINS FOR A BUSINESS (Superuser only)
+class AdminListView(APIView):
+    permission_classes = [IsSuperUser]
+
+    def get(self, request):
+        business_id = request.query_params.get("business")
+        if not business_id:
+            return Response({"detail": "business param required"}, status=400)
+
+        admins = BusinessAdmin.objects.filter(business_id=business_id)
+        return Response(AdminSerializer(admins, many=True).data)
+
+
+# ===================================================================
+# ADMIN DEVICE INFO
+# ===================================================================
+class AdminDeviceView(APIView):
+
+    def get(self, request):
+        admin = get_admin_from_request(request)
+        if not admin:
+            return Response({"detail": "Not authenticated"}, status=401)
+
+        session = AdminSession.objects.filter(admin=admin, is_active=True).first()
+        if not session:
+            return Response({"detail": "No active device"}, status=404)
+
+        return Response(AdminSessionSerializer(session).data)

@@ -16,4 +16,6 @@ urlpatterns = [
     path("ai/vectors/", include("apps.vectors.urls")),
     path('api/dashboard/', include(('apps.business.urls', 'business'), namespace='business')),
     path('api/dashboard/knowledge/', include(('apps.knowledge.urls', 'knowledge'), namespace='knowledge')),
+    path("api/", include("apps.admins.urls")),
+
 ]
