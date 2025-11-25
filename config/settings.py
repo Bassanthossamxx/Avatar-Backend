@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     'apps.business',
     'apps.vectors',
     'apps.knowledge',
+    'apps.admins',
     'apps.core'
 ]
 
