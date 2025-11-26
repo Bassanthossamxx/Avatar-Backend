@@ -6,22 +6,37 @@ This guide helps you quickly test the Docker setup locally before deploying to D
 
 - Docker installed
 - Docker Compose installed
+- Database URL (from NeonDB, DigitalOcean, or any PostgreSQL with pgvector)
 
-## Steps
+## Setup
 
-### 1. Build and Run
+### 1. Configure Environment Variables
+
+Copy the example file and add your database URL:
 
 ```bash
-# Start all services (database + web app)
+cp .env.example .env
+```
+
+Edit `.env` and add your actual database connection:
+```env
+DATABASE_URL=postgresql://user:password@host:5432/database
+SECRET_KEY=your-secret-key
+DEBUG=True
+ALLOWED_HOSTS=*
+```
+
+
+### 2. Build and Run
+
+```bash
+# Build and start the application
 docker-compose up --build
 ```
 
-This command will:
-- Build the Docker image
-- Start PostgreSQL with pgvector
-- Start Django application on port 8000
+This will start the Django application on port 8000.
 
-### 2. Run Migrations (First Time Only)
+### 3. Run Migrations (First Time Only)
 
 Open a new terminal and run:
 
@@ -33,7 +48,7 @@ docker-compose exec web python manage.py migrate
 docker-compose exec web python manage.py createsuperuser
 ```
 
-### 3. Test the Application
+### 4. Test the Application
 
 Open your browser and visit:
 
@@ -49,14 +64,11 @@ Expected health check response:
 }
 ```
 
-### 4. Stop the Application
+### 5. Stop the Application
 
 ```bash
 # Stop and remove containers
 docker-compose down
-
-# Stop and remove containers + volumes (clean slate)
-docker-compose down -v
 ```
 
 ## Troubleshooting
