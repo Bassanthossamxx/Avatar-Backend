@@ -1,6 +1,43 @@
 from rest_framework import serializers
-from .models import Business, BusinessPayment
+from .models import Business, BusinessPayment, Client
 
+
+# Client Serializer
+
+class ClientSerializer(serializers.ModelSerializer):
+    # For INPUT → accept business_id
+    business_id = serializers.PrimaryKeyRelatedField(
+        queryset=Business.objects.all(),
+        source="business",
+        write_only=True
+    )
+
+    # For OUTPUT → return business id only
+    business = serializers.IntegerField(source="business.id", read_only=True)
+
+    class Meta:
+        model = Client
+        fields = [
+            "id",
+            "name",
+            "email",
+            "phone",
+            "business",
+            "business_id",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "created_at", "updated_at", "business"]
+
+    def update(self, instance, validated_data):
+        # Block switching business
+        if "business" in validated_data:
+            raise serializers.ValidationError(
+                {"business_id": "Client cannot move to a different business."}
+            )
+        return super().update(instance, validated_data)
+
+# Business List Serializer
 class BusinessListSerializer(serializers.ModelSerializer):
     class Meta:
         model = Business
@@ -8,12 +45,11 @@ class BusinessListSerializer(serializers.ModelSerializer):
             'id',
             'name_en',
             'name_ar',
-            'email',
-            'phone',
             'category',
         ]
 
 
+# Business Payment Serializer
 class BusinessPaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = BusinessPayment
@@ -28,8 +64,11 @@ class BusinessPaymentSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
+
+# Business Detail Serializer
 class BusinessDetailSerializer(serializers.ModelSerializer):
     payments = serializers.SerializerMethodField()
+    clients = ClientSerializer(many=True, read_only=True)
 
     class Meta:
         model = Business
@@ -41,8 +80,6 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'legal_name_ar',
             'tax_number',
             'commercial_register_number',
-            'email',
-            'phone',
             'domain_url',
             'country',
             'city',
@@ -52,15 +89,22 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
             'payments',
+            'clients',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at', 'payments']  # FIXED
+        read_only_fields = [
+            'id',
+            'created_at',
+            'updated_at',
+            'payments',
+            'clients'
+        ]
 
     def get_payments(self, obj):
         qs = obj.payments.order_by('-payment_date')[:5]
         return BusinessPaymentSerializer(qs, many=True).data
 
 
-
+# Business Create / Update Serializer
 class BusinessCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Business
@@ -71,8 +115,6 @@ class BusinessCreateSerializer(serializers.ModelSerializer):
             'legal_name_ar',
             'tax_number',
             'commercial_register_number',
-            'email',
-            'phone',
             'domain_url',
             'country',
             'city',

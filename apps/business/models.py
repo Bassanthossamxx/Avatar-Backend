@@ -1,6 +1,7 @@
 from django.db import models
 from django.utils import timezone
 
+
 class Category(models.TextChoices):
     FINANCE = 'finance', 'Finance'
     HEALTHCARE = 'healthcare', 'Healthcare'
@@ -15,26 +16,25 @@ class Category(models.TextChoices):
 
 
 class Method(models.TextChoices):
-        CREDIT_CARD = 'credit_card', 'Credit Card'
-        BANK_TRANSFER = 'bank_transfer', 'Bank Transfer'
-        CASH = 'cash', 'Cash'
+    CREDIT_CARD = 'credit_card', 'Credit Card'
+    BANK_TRANSFER = 'bank_transfer', 'Bank Transfer'
+    CASH = 'cash', 'Cash'
 
 
-class Business(models.Model):
+class Business(models.Model):  # tenant
     name_en = models.CharField(max_length=255)
     name_ar = models.CharField(max_length=255)
     legal_name_en = models.CharField(max_length=255, blank=True)
     legal_name_ar = models.CharField(max_length=255, blank=True)
     tax_number = models.CharField(max_length=100, blank=True)
     commercial_register_number = models.CharField(max_length=100, blank=True)
-    email = models.EmailField(max_length=255)
-    phone = models.CharField(max_length=50)
     domain_url = models.URLField(max_length=255, blank=True)
     country = models.CharField(max_length=100, blank=True)
     city = models.CharField(max_length=100, blank=True)
     address = models.CharField(max_length=255, blank=True)
     category = models.CharField(max_length=50, choices=Category.choices, default=Category.OTHER)
-    max_admins = models.PositiveIntegerField(default=1 , blank= False , null= False)
+    max_admins = models.PositiveIntegerField(default=1)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -42,8 +42,23 @@ class Business(models.Model):
         db_table = 'businesses'
         ordering = ['name_en']
 
-    def __str__(self) -> str:
+    def __str__(self):
         return self.name_en
+
+
+class Client(models.Model): #Person we talk with
+    name = models.CharField(max_length=255)
+    email = models.EmailField(max_length=255, blank=True)
+    phone = models.CharField(max_length=50)
+
+    business = models.ForeignKey(
+        Business,
+        related_name="clients",
+        on_delete=models.CASCADE
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class BusinessPayment(models.Model):
@@ -52,6 +67,7 @@ class BusinessPayment(models.Model):
     payment_method = models.CharField(max_length=20, choices=Method.choices)
     payment_date = models.DateTimeField(default=timezone.now)
     note = models.TextField(blank=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -59,5 +75,5 @@ class BusinessPayment(models.Model):
         db_table = 'business_payments'
         ordering = ['-payment_date']
 
-    def __str__(self) -> str:
+    def __str__(self):
         return f"{self.business.name_en} - {self.payment_method}"
