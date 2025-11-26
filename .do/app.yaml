@@ -1,4 +1,3 @@
-#app.yaml
 name: avatar-backend
 region: nyc
 
@@ -43,3 +42,9 @@ services:
       timeout_seconds: 5
       success_threshold: 1
       failure_threshold: 3
+
+
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    run_command: python manage.py migrate
