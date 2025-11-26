@@ -23,26 +23,25 @@ services:
 
     envs:
       - key: SECRET_KEY
-        scope: RUN_TIME
+        scope: BUILD_TIME_AND_RUN_TIME
         type: SECRET
       - key: DEBUG
         value: "False"
         scope: RUN_TIME
       - key: ALLOWED_HOSTS
-        value: "*"
+        value: "avatar-backend-piwvd.ondigitalocean.app,*"
         scope: RUN_TIME
       - key: DATABASE_URL
-        scope: RUN_TIME
+        scope: BUILD_TIME_AND_RUN_TIME
         type: SECRET
 
     health_check:
-      http_path: /admin/login/
+      http_path: /health/
       initial_delay_seconds: 30
       period_seconds: 10
       timeout_seconds: 5
       success_threshold: 1
       failure_threshold: 3
-
 
 jobs:
   - name: migrate
