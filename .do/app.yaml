@@ -1,33 +1,27 @@
+#app.yaml
 name: avatar-backend
 region: nyc
 
-# OPTION 1: Uncomment this section to auto-provision a managed PostgreSQL database
-# OPTION 2: Remove/comment this section and add database manually in DigitalOcean UI
-
-# databases:
-#   - name: avatar-db
-#     engine: PG
-#     version: "16"
-#     production: true
-#     cluster_name: avatar-postgres
-
-# Web Service
 services:
   - name: web
     github:
       repo: yousefmfawzy/avatar_backend
       branch: main
       deploy_on_push: true
-    
-    # Build configuration
+
     build_command: |
       pip install -r requirements.txt
       python manage.py collectstatic --noinput
-    
-    # Run configuration
-    run_command: gunicorn --bind 0.0.0.0:8000 --workers 4 --timeout 120 config.wsgi:application
-    
-    # Environment variables
+
+    run_command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120
+
+    http_port: 8000
+    instance_count: 1
+    instance_size_slug: basic-xxs
+
+    routes:
+      - path: /
+
     envs:
       - key: SECRET_KEY
         scope: RUN_TIME
@@ -41,8 +35,7 @@ services:
       - key: DATABASE_URL
         scope: RUN_TIME
         type: SECRET
-    
-    # Health check
+
     health_check:
       http_path: /admin/login/
       initial_delay_seconds: 30
@@ -50,14 +43,3 @@ services:
       timeout_seconds: 5
       success_threshold: 1
       failure_threshold: 3
-    
-    # HTTP configuration
-    http_port: 8000
-    
-    # Instance configuration
-    instance_count: 1
-    instance_size_slug: basic-xxs
-    
-    # Routes
-    routes:
-      - path: /
