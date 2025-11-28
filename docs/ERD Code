@@ -1,144 +1,169 @@
-////////////////////////////////////////////////////
-// BUSINESS
-////////////////////////////////////////////////////
-
+// ======================================================================
+// BUSINESSES (Tenant)
+// ======================================================================
 Table businesses {
   id uuid [pk]
 
-  // Identity
   name_en varchar(255)
   name_ar varchar(255)
+
   legal_name_en varchar(255)
   legal_name_ar varchar(255)
 
-  // Official Registration
   tax_number varchar(100)
   commercial_register_number varchar(100)
-
-  // Contact
-  email varchar(255)
-  phone varchar(50)
   domain_url varchar(255)
 
-  // Address
-  country varchar(100l)
+  country varchar(100)
   city varchar(100)
-  address_line varchar(255)
-  postal_code varchar(20)
+  address varchar(255)
 
-  // Business Category
-  business_category varchoices()
-
-  // Business Payment (manual)
-  amount_paid int
-  payment_method enum('credit_card','bank_transfer','cash')
-  payment_date timestamp
-
-  // Admin limit
+  category varchar(50) //enum from Django.Category
   max_admins int
 
-  // System
-  created_at timestamp [default: `now()`]
-  updated_at timestamp
-}
-
-////////////////////////////////////////////////////
-// ADMINS
-////////////////////////////////////////////////////
-
-Table business_admins {
-  id uuid [pk]
-  business_id uuid [ref: > businesses.id]
-  full_name varchar(255)
-  email varchar(255) [unique]
-  password varchar(255)
-  role enum('owner','admin') [default:'admin']
-  is_active boolean [default:true]
   created_at timestamp
   updated_at timestamp
 }
 
-////////////////////////////////////////////////////
-// KNOWLEDGE BASE (FILES)
-////////////////////////////////////////////////////
+// ======================================================================
+// CLIENTS (People we talk to)
+// ======================================================================
+Table clients {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
 
+  name varchar(255)
+  email varchar(255)
+  phone varchar(50)
+
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ======================================================================
+// BUSINESS PAYMENTS
+// ======================================================================
+Table business_payments {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
+
+  amount_paid int
+  payment_method varchar(20) // Django.Method enum
+  payment_date timestamp
+  note text
+
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ======================================================================
+// BUSINESS ADMINS
+// ======================================================================
+Table business_admins {
+  id uuid [pk]
+  business_id uuid [ref: > businesses.id]
+
+  full_name varchar(255)
+  email varchar(255) [unique]
+  password varchar(255)
+  role enum('admin') // expanded later
+  is_active boolean [default: true]
+
+  created_at timestamp
+  updated_at timestamp
+}
+
+// ======================================================================
+// KNOWLEDGE DOCUMENTS
+// ======================================================================
 Table knowledge_documents {
   id uuid [pk]
   business_id uuid [ref: > businesses.id]
+  uploaded_by uuid [ref: > business_admins.id]
+
   title varchar(255)
   file_path varchar(1000)
   file_type varchar(50)
   file_size_bytes bigint
-  status enum('uploaded','processing','ready','error') [default:'uploaded']
-  uploaded_by uuid [ref: > business_admins.id]
+  status enum('ready','error') [default:'ready']
+
   created_at timestamp
 }
 
-////////////////////////////////////////////////////
-// DYNAMIC QUESTIONS
-////////////////////////////////////////////////////
-
+// ======================================================================
+// DYNAMIC QUESTION TEMPLATES
+// ======================================================================
 Table question_templates {
   id uuid [pk]
-  business_id uuid [ref: > businesses.id, null]
+  business_id uuid [ref: > businesses.id, null] // global or business-level
+
   input_type text
-  required boolean [default:false]
+  required boolean
   label_en varchar(255)
   label_ar varchar(255)
-  order_index int [default:0]
+  order_index int
+
   created_by uuid [ref: > business_admins.id]
   created_at timestamp
 }
 
+// ======================================================================
+// QUESTION ANSWERS
+// ======================================================================
 Table question_answers {
   id uuid [pk]
   business_id uuid [ref: > businesses.id]
   question_id uuid [ref: > question_templates.id]
   admin_id uuid [ref: > business_admins.id, null]
+
   answer_text text
   answer_json jsonb
+
   created_at timestamp
 }
 
-////////////////////////////////////////////////////
+// ======================================================================
 // VECTOR STORE
-////////////////////////////////////////////////////
-
+// ======================================================================
 Table vectors {
   id uuid [pk]
   business_id uuid [ref: > businesses.id]
+
   vector_id varchar(255)
-  embedding vector
+  embedding vector   // PostgreSQL pgvector
   metadata jsonb
+
   created_at timestamp
 }
 
-////////////////////////////////////////////////////
-// SESSIONS
-////////////////////////////////////////////////////
-
+// ======================================================================
+// SESSIONS (one device only)
+// ======================================================================
 Table admin_sessions {
   id uuid [pk]
   admin_id uuid [ref: > business_admins.id]
+
   token varchar(255) [unique]
   device_id varchar(255)
   ip_address varchar(100)
+
   active boolean [default:true]
   created_at timestamp
   last_used timestamp
 }
 
-////////////////////////////////////////////////////
+// ======================================================================
 // NOTIFICATIONS
-////////////////////////////////////////////////////
-
+// ======================================================================
 Table notifications {
   id uuid [pk]
   business_id uuid [ref: > businesses.id, null]
+
   title_en varchar(255)
   title_ar varchar(255)
   body_en text
   body_ar text
+
   read boolean [default:false]
   created_at timestamp
 }
