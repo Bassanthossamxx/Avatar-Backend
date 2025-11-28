@@ -148,7 +148,7 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CSRF_TRUSTED_ORIGINS = [
-    "https://avatar-backend-piwvd.ondigitalocean.app",
-    "https://*.ondigitalocean.app",
+    "https://avatar-backend-piwvd.ondigitalocean.app/",
+    "https://*.ondigitalocean.app/",
 ]
 
