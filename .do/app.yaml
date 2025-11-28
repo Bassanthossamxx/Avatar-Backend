@@ -5,7 +5,7 @@ region: nyc
 services:
   - name: web
     github:
-      repo: yousefmfawzy/avatar_backend
+      repo: Bassanthossamxx/Avatar-Backend
       branch: main
       deploy_on_push: true
 
