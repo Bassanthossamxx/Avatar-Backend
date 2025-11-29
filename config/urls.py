@@ -21,3 +21,5 @@ urlpatterns = [
     path("api/", include("apps.admins.urls")),
 
 ]
+if settings.DEBUG or True:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
