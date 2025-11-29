@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'drf_spectacular',
     'pgvector.django',
     'rest_framework_simplejwt.token_blacklist',
+    'corsheaders', 
     'django_filters',
     'apps.business',
     'apps.vectors',
@@ -36,6 +37,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'corsheaders.middleware.CorsMiddleware', 
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -151,7 +153,9 @@ STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 CSRF_TRUSTED_ORIGINS = [
-    "https://avatar-backend-piwvd.ondigitalocean.app/",
-    "https://*.ondigitalocean.app/",
+    "https://avatar-backend-gdv6e.ondigitalocean.app",
+    "https://*.ondigitalocean.app",
 ]
+
+CORS_ALLOW_ALL_ORIGINS = True  
 
