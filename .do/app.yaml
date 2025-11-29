@@ -1,19 +1,15 @@
-#app.yaml
+# app.yaml
 name: avatar-backend
 region: nyc
 
 services:
   - name: web
+    dockerfile_path: Dockerfile
+
     github:
       repo: Bassanthossamxx/Avatar-Backend
       branch: main
       deploy_on_push: true
-
-    build_command: |
-      pip install -r requirements.txt
-      python manage.py collectstatic --noinput
-
-    run_command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 4 --timeout 120
 
     http_port: 8000
     instance_count: 1
@@ -26,18 +22,26 @@ services:
       - key: SECRET_KEY
         scope: RUN_TIME
         type: SECRET
+
       - key: DEBUG
         value: "False"
         scope: RUN_TIME
+
       - key: ALLOWED_HOSTS
         value: "*"
         scope: RUN_TIME
+
       - key: DATABASE_URL
         scope: RUN_TIME
         type: SECRET
 
+    volumes:
+      - name: media-volume
+        mount_path: /app/media
+        size_gib: 1
+
     health_check:
-      http_path: /admin/login/
+      http_path: /health/
       initial_delay_seconds: 30
       period_seconds: 10
       timeout_seconds: 5
