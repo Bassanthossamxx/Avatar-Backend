@@ -46,6 +46,10 @@ class BusinessListSerializer(serializers.ModelSerializer):
             'name_en',
             'name_ar',
             'category',
+            'country',
+            'city',
+            'domain_url',
+            'max_admins',
         ]
 
 
