@@ -47,3 +47,13 @@ services:
       timeout_seconds: 5
       success_threshold: 1
       failure_threshold: 3
+
+jobs:
+  - name: migrations
+    kind: POST_DEPLOY
+    dockerfile_path: Dockerfile
+    run_command: "python manage.py migrate --noinput"
+    envs:
+      - key: DATABASE_URL
+        type: SECRET
+        scope: RUN_TIME
