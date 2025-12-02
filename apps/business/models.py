@@ -63,7 +63,7 @@ class Client(models.Model): #Person we talk with
 
 class BusinessPayment(models.Model):
     business = models.ForeignKey(Business, related_name='payments', on_delete=models.CASCADE)
-    amount_paid = models.PositiveIntegerField()
+    amount_paid = models.PositiveIntegerField(null=True, blank=True)
     payment_method = models.CharField(max_length=20, choices=Method.choices)
     payment_date = models.DateTimeField(default=timezone.now)
     note = models.TextField(blank=True)
