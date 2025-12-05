@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from .models import Business, BusinessPayment, Client
+from apps.admins.serializers import AdminSerializer
 
 
 # Client Serializer
@@ -78,6 +79,7 @@ class BusinessPaymentSerializer(serializers.ModelSerializer):
 class BusinessDetailSerializer(serializers.ModelSerializer):
     payments = serializers.SerializerMethodField()
     clients = ClientSerializer(many=True, read_only=True)
+    admins = AdminSerializer(many=True, read_only=True)
 
     class Meta:
         model = Business
@@ -99,13 +101,15 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'updated_at',
             'payments',
             'clients',
+            'admins',
         ]
         read_only_fields = [
             'id',
             'created_at',
             'updated_at',
             'payments',
-            'clients'
+            'clients',
+            'admins',
         ]
 
     def get_payments(self, obj):
