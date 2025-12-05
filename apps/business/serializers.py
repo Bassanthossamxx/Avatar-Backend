@@ -55,6 +55,9 @@ class BusinessListSerializer(serializers.ModelSerializer):
 
 # Business Payment Serializer
 class BusinessPaymentSerializer(serializers.ModelSerializer):
+    business_name_en = serializers.CharField(source="business.name_en", read_only=True)
+    business_name_ar = serializers.CharField(source="business.name_ar", read_only=True)
+
     class Meta:
         model = BusinessPayment
         fields = [
@@ -65,8 +68,10 @@ class BusinessPaymentSerializer(serializers.ModelSerializer):
             'note',
             'created_at',
             'updated_at',
+            'business_name_en',
+            'business_name_ar',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'business_name_en', 'business_name_ar']
 
 
 # Business Detail Serializer
