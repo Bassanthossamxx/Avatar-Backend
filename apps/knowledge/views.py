@@ -133,7 +133,8 @@ class KnowledgeDocumentListCreateView(ListCreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         business_id = serializer.validated_data["business"]
-        files = request.FILES.getlist("files")
+        # Prefer files from validated_data so we rely on serializer validation
+        files = serializer.validated_data.get("files") or request.FILES.getlist("files")
 
         created_docs = []
 
@@ -157,7 +158,6 @@ class KnowledgeDocumentListCreateView(ListCreateAPIView):
                 )
                 created_docs.append(error_doc)
 
-        # IMPORTANT: Add context={"request": request}
         return Response(
             KnowledgeDocumentSerializer(
                 created_docs, many=True, context={"request": request}
