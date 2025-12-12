@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.urls import reverse
 from .models import QuestionTemplate, QuestionAnswer, KnowledgeDocument
 
 
@@ -128,6 +129,7 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
             "business",
             "title",
             "file_url",
+            "file_name",
             "file_type",
             "file_size_bytes",
             "status",
@@ -142,9 +144,15 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
 
     def get_file_url(self, obj):
         request = self.context.get("request")
-        if request:
-            return request.build_absolute_uri(obj.file.url)
-        return obj.file.url
+        if not request:
+            return None
+
+        # URLs are included with namespace='knowledge' in config.urls
+        detail_path = reverse(
+            "knowledge:knowledge-documents-detail",
+            kwargs={"pk": obj.pk},
+        )
+        return request.build_absolute_uri(detail_path)
 
 
 class KnowledgeMultiUploadSerializer(serializers.Serializer):

@@ -3,12 +3,14 @@ from rest_framework.generics import (
     ListCreateAPIView,
     RetrieveUpdateDestroyAPIView,
 )
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import SearchFilter, OrderingFilter
 from rest_framework.response import Response
 from rest_framework import status
 from django.db import transaction
+from rest_framework.views import APIView
+from django.http import HttpResponse
 
 from config.permissions import IsSuperUser
 from .models import QuestionTemplate, QuestionAnswer, KnowledgeDocument
@@ -116,6 +118,7 @@ class QuestionAnswerDetailView(RetrieveUpdateDestroyAPIView):
 class KnowledgeDocumentListCreateView(ListCreateAPIView):
     queryset = KnowledgeDocument.objects.all().order_by("-created_at")
     serializer_class = KnowledgeDocumentSerializer
+    # Default for unsafe methods; GET will be opened via get_permissions
     permission_classes = [IsAuthenticated, IsSuperUser]
 
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -127,6 +130,12 @@ class KnowledgeDocumentListCreateView(ListCreateAPIView):
         if self.request.method == "POST":
             return KnowledgeMultiUploadSerializer
         return KnowledgeDocumentSerializer
+
+    def get_permissions(self):
+        # Allow public read; require superuser auth for write operations
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [AllowAny()]
+        return [IsAuthenticated(), IsSuperUser()]
 
     def post(self, request, *args, **kwargs):
         serializer = KnowledgeMultiUploadSerializer(data=request.data)
@@ -140,20 +149,23 @@ class KnowledgeDocumentListCreateView(ListCreateAPIView):
 
         for file in files:
             try:
+                content = file.read()
                 doc = KnowledgeDocument.objects.create(
                     business_id=business_id,
-                    file=file,
+                    file_name=file.name,
+                    file_content=content,
                     title=file.name,
                     file_type=file.name.split(".")[-1].lower(),
-                    file_size_bytes=file.size,
+                    file_size_bytes=len(content) if content is not None else None,
                     status="ready",
                 )
                 created_docs.append(doc)
             except Exception:
                 error_doc = KnowledgeDocument.objects.create(
                     business_id=business_id,
-                    file=file,
-                    title=file.name,
+                    file_name=getattr(file, "name", ""),
+                    file_content=b"",
+                    title=getattr(file, "name", ""),
                     status="error",
                 )
                 created_docs.append(error_doc)
@@ -168,13 +180,18 @@ class KnowledgeDocumentListCreateView(ListCreateAPIView):
 class KnowledgeDocumentDetailView(RetrieveUpdateDestroyAPIView):
     queryset = KnowledgeDocument.objects.all()
     serializer_class = KnowledgeDocumentSerializer
+    # Default for unsafe methods; GET will be opened via get_permissions
     permission_classes = [IsAuthenticated, IsSuperUser]
 
     def get_serializer(self, *args, **kwargs):
         kwargs['context'] = {"request": self.request}
         return super().get_serializer(*args, **kwargs)
 
+    def get_permissions(self):
+        # Allow public read; require superuser auth for write/delete
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [AllowAny()]
+        return [IsAuthenticated(), IsSuperUser()]
+
     def perform_destroy(self, instance):
-        if instance.file:
-            instance.file.delete(save=False)
         instance.delete()

@@ -79,7 +79,9 @@ class KnowledgeDocument(models.Model):
 
     business = models.ForeignKey("business.Business", on_delete=models.CASCADE)
     title = models.CharField(max_length=255, blank=True)
-    file = models.FileField(upload_to="knowledge_documents/%Y/%m/%d/")
+    # Store file contents directly in the database instead of filesystem
+    file_name = models.CharField(max_length=255, blank=True)
+    file_content = models.BinaryField(null=True, blank=True)
     file_type = models.CharField(max_length=50, blank=True)
     file_size_bytes = models.BigIntegerField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS, default="ready")
@@ -90,13 +92,13 @@ class KnowledgeDocument(models.Model):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
-        if self.file and not self.file_size_bytes:
+        if self.file_content and not self.file_size_bytes:
             try:
-                self.file_size_bytes = self.file.size
-            except:
+                self.file_size_bytes = len(self.file_content)
+            except Exception:
                 pass
 
-        if not self.title and self.file:
-            self.title = self.file.name.split("/")[-1]
+        if not self.title and self.file_name:
+            self.title = self.file_name.split("/")[-1]
 
         super().save(*args, **kwargs)
