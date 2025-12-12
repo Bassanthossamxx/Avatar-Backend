@@ -147,12 +147,12 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
         if not request:
             return None
 
-        # URLs are included with namespace='knowledge' in config.urls
-        detail_path = reverse(
-            "knowledge:knowledge-documents-detail",
+        # Direct file URL so the file can be opened/viewed in the browser
+        file_path = reverse(
+            "knowledge:knowledge-documents-file",
             kwargs={"pk": obj.pk},
         )
-        return request.build_absolute_uri(detail_path)
+        return request.build_absolute_uri(file_path)
 
 
 class KnowledgeMultiUploadSerializer(serializers.Serializer):

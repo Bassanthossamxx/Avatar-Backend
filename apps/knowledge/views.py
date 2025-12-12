@@ -195,3 +195,40 @@ class KnowledgeDocumentDetailView(RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         instance.delete()
+
+
+class KnowledgeDocumentFileView(APIView):
+    """Return the raw file content so it can be opened in the browser."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request, pk, *args, **kwargs):
+        try:
+            doc = KnowledgeDocument.objects.get(pk=pk)
+        except KnowledgeDocument.DoesNotExist:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if not doc.file_content:
+            return Response({"detail": "File content is empty."}, status=status.HTTP_404_NOT_FOUND)
+
+        # Best-effort content type; fall back to octet-stream
+        content_type = "application/octet-stream"
+        if doc.file_type:
+            ext = doc.file_type.lower()
+            if ext in ("pdf",):
+                content_type = "application/pdf"
+            elif ext in ("jpg", "jpeg"):
+                content_type = "image/jpeg"
+            elif ext == "png":
+                content_type = "image/png"
+            elif ext == "gif":
+                content_type = "image/gif"
+            elif ext in ("txt", "md"):
+                content_type = "text/plain; charset=utf-8"
+            elif ext in ("html", "htm"):
+                content_type = "text/html; charset=utf-8"
+
+        response = HttpResponse(bytes(doc.file_content), content_type=content_type)
+        if doc.file_name:
+            response["Content-Disposition"] = f"inline; filename=\"{doc.file_name}\""
+        return response

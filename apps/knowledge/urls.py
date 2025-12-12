@@ -7,6 +7,7 @@ from .views import (
     QuestionAnswerDetailView,
     KnowledgeDocumentListCreateView,
     KnowledgeDocumentDetailView,
+    KnowledgeDocumentFileView,
 )
 
 urlpatterns = [
@@ -48,5 +49,12 @@ urlpatterns = [
         "documents/<int:pk>/",
         KnowledgeDocumentDetailView.as_view(),
         name="knowledge-documents-detail"
+    ),
+
+    # Raw file content (for opening/viewing the stored file)
+    path(
+        "documents/<int:pk>/file/",
+        KnowledgeDocumentFileView.as_view(),
+        name="knowledge-documents-file",
     ),
 ]
