@@ -120,7 +120,7 @@ class BusinessAvatarConfigSerializer(serializers.ModelSerializer):
     """Full config serializer for reading."""
     avatar = AvatarSerializer(read_only=True)
     voice = VoiceSerializer(read_only=True)
-    context = ContextSerializer(read_only=True)
+    context = serializers.SerializerMethodField()
     business_name = serializers.CharField(source='business.name_en', read_only=True)
 
     class Meta:
@@ -135,6 +135,13 @@ class BusinessAvatarConfigSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = fields
+
+    def get_context(self, obj):
+        try:
+            context = obj.business.context
+            return ContextSerializer(context).data
+        except Exception:
+            return None
 
 
 class BusinessAvatarConfigCreateSerializer(serializers.ModelSerializer):
@@ -167,7 +174,8 @@ class BusinessAvatarConfigCreateSerializer(serializers.ModelSerializer):
 
 class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
     """
-    Serializer for AI Engineer to create/update full config including context.
+    Serializer for AI Engineer to create/update full config.
+    Note: Context is managed separately on the Business model.
     """
     business_id = serializers.PrimaryKeyRelatedField(
         queryset=Business.objects.all(),
@@ -181,10 +189,6 @@ class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
         queryset=Voice.objects.all(),
         source='voice'
     )
-    context_id = serializers.PrimaryKeyRelatedField(
-        queryset=Context.objects.all(),
-        source='context'
-    )
 
     class Meta:
         model = BusinessAvatarConfig
@@ -192,19 +196,7 @@ class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
             'business_id',
             'avatar_id',
             'voice_id',
-            'context_id',
         ]
-
-    def validate(self, data):
-        """Ensure context belongs to the specified business."""
-        context = data.get('context')
-        business = data.get('business')
-
-        if context and business and context.business_id != business.id:
-            raise serializers.ValidationError({
-                'context_id': 'Context must belong to the specified business.'
-            })
-        return data
 
 
 # OUTPUT SERIALIZER (Final Response Shape)
@@ -213,21 +205,12 @@ class AvatarConfigOutputSerializer(serializers.ModelSerializer):
     """
     Final response shape for avatarconfig.
     Returns only HeyGen UUIDs - no internal IDs exposed.
-
-    Shape:
-    {
-        "avatar_uuid_heygen": "...",
-        "avatar_name": "...",
-        "avatar_preview_url": "...",
-        "voice_uuid_heygen": "...",
-        "context_uuid_heygen": "..."
-    }
     """
     avatar_uuid_heygen = serializers.CharField(source='avatar.uuid_heygen')
     avatar_name = serializers.CharField(source='avatar.name')
     avatar_preview_url = serializers.CharField(source='avatar.preview_url')
     voice_uuid_heygen = serializers.CharField(source='voice.uuid_heygen')
-    context_uuid_heygen = serializers.CharField(source='context.uuid_heygen')
+    context_uuid_heygen = serializers.SerializerMethodField()
 
     class Meta:
         model = BusinessAvatarConfig
@@ -239,6 +222,12 @@ class AvatarConfigOutputSerializer(serializers.ModelSerializer):
             'context_uuid_heygen',
         ]
 
+    def get_context_uuid_heygen(self, obj):
+        try:
+            return obj.business.context.uuid_heygen
+        except Exception:
+            return None
+
 
 def get_avatarconfig_for_business(business):
     """
@@ -247,7 +236,7 @@ def get_avatarconfig_for_business(business):
     """
     try:
         config = BusinessAvatarConfig.objects.select_related(
-            'avatar', 'voice', 'context'
+            'avatar', 'voice'
         ).get(business=business)
         return AvatarConfigOutputSerializer(config).data
     except BusinessAvatarConfig.DoesNotExist:

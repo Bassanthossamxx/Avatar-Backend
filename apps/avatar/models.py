@@ -52,13 +52,13 @@ class Avatar(models.Model):
 class Context(models.Model):
     """
     Context model - Business scoped, managed by AI Engineer only.
-    Business admins cannot create/update/delete contexts.
+    One context per business.
     """
     uuid_heygen = models.CharField(max_length=255, unique=True)
     title = models.CharField(max_length=255)
-    business = models.ForeignKey(
+    business = models.OneToOneField(
         Business,
-        related_name='contexts',
+        related_name='context',
         on_delete=models.CASCADE
     )
     created_at = models.DateTimeField(auto_now_add=True)
@@ -76,7 +76,7 @@ class BusinessAvatarConfig(models.Model):
     Business Avatar Configuration - Selection layer.
     - One config per business (OneToOne)
     - Avatar + Voice selected by dashboard (superuser)
-    - Context assigned by AI Engineer only
+    - Context is managed separately on the Business model.
     """
     business = models.OneToOneField(
         Business,
@@ -89,10 +89,6 @@ class BusinessAvatarConfig(models.Model):
     )
     voice = models.ForeignKey(
         Voice,
-        on_delete=models.PROTECT
-    )
-    context = models.ForeignKey(
-        Context,
         on_delete=models.PROTECT
     )
     updated_at = models.DateTimeField(auto_now=True)

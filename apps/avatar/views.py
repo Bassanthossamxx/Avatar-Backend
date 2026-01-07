@@ -125,7 +125,7 @@ class AvatarConfigAIView(APIView):
 
         try:
             config = BusinessAvatarConfig.objects.select_related(
-                'avatar', 'avatar__default_voice', 'voice', 'context', 'business'
+                'avatar', 'avatar__default_voice', 'voice', 'business'
             ).get(business_id=business_id)
             return Response(BusinessAvatarConfigSerializer(config).data)
         except BusinessAvatarConfig.DoesNotExist:
@@ -135,7 +135,7 @@ class AvatarConfigAIView(APIView):
             )
 
     def post(self, request):
-        """Create or update a business avatar config (AI Engineer - includes context)."""
+        """Create or update a business avatar config (AI Engineer)."""
         business_id = request.data.get('business_id')
 
         # Check if config exists for update
@@ -212,7 +212,7 @@ class DashboardAvatarConfigView(APIView):
 
         try:
             config = BusinessAvatarConfig.objects.select_related(
-                'avatar', 'avatar__default_voice', 'voice', 'context', 'business'
+                'avatar', 'avatar__default_voice', 'voice', 'business'
             ).get(business_id=business_id)
             return Response(BusinessAvatarConfigSerializer(config).data)
         except BusinessAvatarConfig.DoesNotExist:
@@ -238,7 +238,7 @@ class DashboardAvatarConfigView(APIView):
             existing_config = BusinessAvatarConfig.objects.get(business_id=business_id)
         except BusinessAvatarConfig.DoesNotExist:
             return Response(
-                {'detail': 'No config exists. AI Engineer must create config with context first.'},
+                {'detail': 'No config found for this business. Initial setup required (Avatar + Voice select).'},
                 status=status.HTTP_404_NOT_FOUND
             )
 

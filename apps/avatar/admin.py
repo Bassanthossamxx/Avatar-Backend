@@ -24,6 +24,6 @@ class ContextAdmin(admin.ModelAdmin):
 
 @admin.register(BusinessAvatarConfig)
 class BusinessAvatarConfigAdmin(admin.ModelAdmin):
-    list_display = ("id", "business", "avatar", "voice", "context", "updated_at")
+    list_display = ("id", "business", "avatar", "voice", "updated_at")
     search_fields = ("business__name_en", "avatar__name", "voice__name")
-    list_filter = ("avatar", "voice", "context")
+    list_filter = ("avatar", "voice")
