@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     'apps.knowledge',
     'apps.admins',
     'apps.core',
+    'apps.avatar',
 ]
 
 MIDDLEWARE = [
