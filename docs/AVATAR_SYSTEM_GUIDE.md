@@ -24,29 +24,30 @@ The system divides responsibilities into two distinct roles:
 ### API Endpoints
 
 #### Voices (Standalone)
-*   **Create:** `POST /api/ai/voices/`
-    *   `uuid_heygen` (UUID), `name`, `language`, `gender` (male/female), `is_default` (bool)
-*   **List:** `GET /api/ai/voices/`
-*   **Update/Delete:** `PUT/DELETE /api/ai/voices/{id}/`
+*   **Create:** `POST /ai/voices/`
+    *   `uuid_heygen` (String, Unique), `name`, `language`, `gender` (male/female)
+    *   *Note:* `is_default` field has been removed. Default status is handled by the Avatar's selection.
+*   **List:** `GET /ai/voices/`
+*   **Update/Delete:** `PUT/DELETE ai/voices/{id}/`
 
 #### Avatars
-*   **Create:** `POST /api/ai/avatars/`
-    *   `uuid_heygen` (UUID), `name`, `preview_url` (URL)
+*   **Create:** `POST /ai/avatars/`
+    *   `uuid_heygen` (String, Unique), `name`, `preview_url` (String, URL format optional)
     *   `default_voice_id` (Required - ID from Voices table)
-*   **List:** `GET /api/ai/avatars/` (Returns avatars with distinct `default_voice` details)
-*   **Update/Delete:** `PUT/DELETE /api/ai/avatars/{id}/`
+*   **List:** `GET /ai/avatars/` (Returns avatars with distinct `default_voice` details)
+*   **Update/Delete:** `PUT/DELETE /ai/avatars/{id}/`
 
 #### Contexts (Business Scoped)
-*   **Create:** `POST /api/ai/contexts/`
-    *   `uuid_heygen` (UUID), `title`
+*   **Create:** `POST /ai/contexts/`
+    *   `uuid_heygen` (String, Unique), `title`
     *   `business_id` (ID of the business)
-*   **List:** `GET /api/ai/contexts/?business_id={id}`
-*   **Update/Delete:** `PUT/DELETE /api/ai/contexts/{id}/`
+*   **List:** `GET /ai/contexts/?business_id={id}`
+*   **Update/Delete:** `PUT/DELETE /ai/contexts/{id}/`
 
 #### Full Configuration Control
 AI Engineers can set the **Context** for a business configuration. The Dashboard cannot touch the context.
 
-*   **Create/Update Config:** `POST /api/ai/config/`
+*   **Create/Update Config:** `POST /ai/config/`
     ```json
     {
       "business_id": 1,
