@@ -16,7 +16,6 @@ class Voice(models.Model):
     name = models.CharField(max_length=255)
     language = models.CharField(max_length=10)
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES)
-    is_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

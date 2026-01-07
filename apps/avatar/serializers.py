@@ -15,7 +15,6 @@ class VoiceSerializer(serializers.ModelSerializer):
             'name',
             'language',
             'gender',
-            'is_default',
             'created_at',
         ]
         read_only_fields = ['id', 'created_at']
@@ -27,11 +26,11 @@ class VoiceCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Voice
         fields = [
+            'id',
             'uuid_heygen',
             'name',
             'language',
             'gender',
-            'is_default',
         ]
 
 
@@ -65,6 +64,7 @@ class AvatarCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Avatar
         fields = [
+            'id',
             'uuid_heygen',
             'name',
             'preview_url',
@@ -107,6 +107,7 @@ class ContextCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Context
         fields = [
+            'id',
             'uuid_heygen',
             'title',
             'business_id',
