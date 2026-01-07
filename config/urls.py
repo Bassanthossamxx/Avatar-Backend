@@ -23,7 +23,7 @@ urlpatterns = [
     path("api/", include("apps.admins.urls")),
 
     # Avatar app routes
-    path('api/ai/', include(('apps.avatar.urls', 'avatar_ai'), namespace='avatar_ai')),
+    path('ai/', include(('apps.avatar.urls', 'avatar_ai'), namespace='avatar_ai')),
     path('api/dashboard/', include('apps.avatar.urls_dashboard')),
 
 ]
