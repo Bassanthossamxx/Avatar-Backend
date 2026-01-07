@@ -142,6 +142,10 @@ class AdminLoginView(APIView):
 
         device_count = AdminSession.objects.filter(admin=admin, is_active=True).count()
 
+        # Get avatar config for business
+        from apps.avatar.serializers import get_avatarconfig_for_business
+        avatarconfig = get_avatarconfig_for_business(admin.business)
+
         return Response(
             {
                 "access": str(access),
@@ -152,7 +156,8 @@ class AdminLoginView(APIView):
                     "full_name": admin.full_name,
                     "email": admin.email,
                     "business": admin.business_id,
-                }
+                },
+                "avatarconfig": avatarconfig,
             },
             status=200
         )

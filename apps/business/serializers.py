@@ -80,6 +80,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
     payments = serializers.SerializerMethodField()
     clients = ClientSerializer(many=True, read_only=True)
     admins = AdminSerializer(many=True, read_only=True)
+    avatarconfig = serializers.SerializerMethodField()
 
     class Meta:
         model = Business
@@ -102,6 +103,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'payments',
             'clients',
             'admins',
+            'avatarconfig',
         ]
         read_only_fields = [
             'id',
@@ -110,11 +112,18 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'payments',
             'clients',
             'admins',
+            'avatarconfig',
         ]
 
     def get_payments(self, obj):
         qs = obj.payments.order_by('-payment_date')[:5]
         return BusinessPaymentSerializer(qs, many=True).data
+
+    def get_avatarconfig(self, obj):
+        """Return avatarconfig with HeyGen UUIDs only."""
+        from apps.avatar.serializers import get_avatarconfig_for_business
+        return get_avatarconfig_for_business(obj)
+
 
 
 # Business Create / Update Serializer

@@ -22,6 +22,10 @@ urlpatterns = [
     path('api/dashboard/knowledge/', include(('apps.knowledge.urls', 'knowledge'), namespace='knowledge')),
     path("api/", include("apps.admins.urls")),
 
+    # Avatar app routes
+    path('api/ai/', include(('apps.avatar.urls', 'avatar_ai'), namespace='avatar_ai')),
+    path('api/dashboard/', include('apps.avatar.urls_dashboard')),
+
 ]
 if settings.DEBUG or True:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
