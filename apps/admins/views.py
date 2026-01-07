@@ -146,6 +146,11 @@ class AdminLoginView(APIView):
         from apps.avatar.serializers import get_avatarconfig_for_business
         avatarconfig = get_avatarconfig_for_business(admin.business)
 
+        # Get global HeyGen API key
+        from apps.avatar.models import HeyGenConfig
+        heygen_config = HeyGenConfig.objects.first()
+        heygen_api_key = heygen_config.api_key if heygen_config else None
+
         return Response(
             {
                 "access": str(access),
@@ -158,7 +163,7 @@ class AdminLoginView(APIView):
                     "business": admin.business_id,
                 },
                 "avatarconfig": avatarconfig,
-                "heygen_api_key": avatarconfig.get("heygen_api_key") if avatarconfig else None,
+                "heygen_api_key": heygen_api_key,
             },
             status=200
         )

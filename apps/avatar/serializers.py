@@ -199,15 +199,6 @@ class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
         ]
 
 
-class HeyGenConfigSerializer(serializers.ModelSerializer):
-    """Serializer for global HeyGen configuration (AI Engineer only)."""
-
-    class Meta:
-        model = HeyGenConfig
-        fields = ['id', 'api_key', 'updated_at']
-        read_only_fields = ['id', 'updated_at']
-
-
 # OUTPUT SERIALIZER (Final Response Shape)
 
 class AvatarConfigOutputSerializer(serializers.ModelSerializer):
@@ -220,7 +211,6 @@ class AvatarConfigOutputSerializer(serializers.ModelSerializer):
     avatar_preview_url = serializers.CharField(source='avatar.preview_url')
     voice_uuid_heygen = serializers.CharField(source='voice.uuid_heygen')
     context_uuid_heygen = serializers.SerializerMethodField()
-    heygen_api_key = serializers.SerializerMethodField()
 
     class Meta:
         model = BusinessAvatarConfig
@@ -230,15 +220,8 @@ class AvatarConfigOutputSerializer(serializers.ModelSerializer):
             'avatar_preview_url',
             'voice_uuid_heygen',
             'context_uuid_heygen',
-            'heygen_api_key',
         ]
 
-    def get_heygen_api_key(self, obj):
-        try:
-            config = HeyGenConfig.objects.first()
-            return config.api_key if config else None
-        except Exception:
-            return None
 
     def get_context_uuid_heygen(self, obj):
         try:

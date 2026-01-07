@@ -1,143 +1,82 @@
 # Avatar System Implementation Guide
 
-This document outlines the final implementation of the Avatar System, detailing how AI Engineers manage resources and how the Flutter Dashboard interacts with the system.
-
-## 1. Overview
-
-The system divides responsibilities into two distinct roles:
-- **AI Engineer (Superuser):** Manages global assets (Avatars, Voices) and business-specific logic (Contexts).
-- **Dashboard (Business Admin):** Selects the preferred Avatar and Voice for their business.
-
-### Key Architectural Rule: Detached Context
-The **Context** is a business-wide setting managed solely by AI Engineers. It is **not** part of the Avatar/Voice selection process. Each business has exactly one context record.
+This guide details the integration and management of the Avatar System across three distinct platforms: the **AI Engineer Console**, the **Web Dashboard**, and the **Flutter Mobile App**.
 
 ---
 
-## 2. AI Engineer Guide
+## 1. AI Engineer Guide (Management)
+**Role:** Superuser / System Admin  
+**Responsibility:** Manage global voices/avatars and business-specific contexts.
 
-**Role:** Superuser
-**Auth Header:** `Authorization: Bearer <superuser_token>`
+### A. Endpoints
+- **Voices (`/ai/voices/`)**: Create global HeyGen voices.
+- **Avatars (`/ai/avatars/`)**: Create global avatars (requires `default_voice_id`).
+- **Contexts (`/ai/contexts/`)**: Match a unique HeyGen Context to a Business (`business_id`).
 
-### Responsibilities
-1. Create **Voices** (Global)
-2. Create **Avatars** and assign a default voice (Global)
-3. Create a **Context** for a specific business (one per business)
-4. Set up the initial Avatar/Voice configuration for a business.
-
-### API Endpoints
-
-#### Voices (Standalone)
-*   **Create:** `POST /ai/voices/`
-    *   `uuid_heygen` (String, Unique), `name`, `language`, `gender` (male/female)
-*   **List:** `GET /ai/voices/`
-*   **Update/Delete:** `PUT/DELETE /ai/voices/{id}/`
-
-#### Avatars
-*   **Create:** `POST /ai/avatars/`
-    *   `uuid_heygen` (String, Unique), `name`, `preview_url` (String)
-    *   `default_voice_id` (Required - ID from Voices table)
-*   **List:** `GET /ai/avatars/`
-*   **Update/Delete:** `PUT/DELETE /ai/avatars/{id}/`
-
-#### Contexts (Business Scoped)
-*   **Create:** `POST /ai/contexts/`
-    *   `uuid_heygen` (String, Unique), `title`, `business_id` (ID)
-    *   *Note:* Each business can have only ONE context (One-to-One relationship).
-*   **List:** `GET /ai/contexts/?business_id={id}`
-*   **Update/Delete:** `PUT/DELETE /ai/contexts/{id}/`
-
-#### HeyGen Global API Key
-Managed as a singleton (only one record).
-*   **Create/Update:** `POST /ai/heygen/config/`
-    *   `api_key` (String)
-*   **View:** `GET /ai/heygen/config/`
-
-#### Configuration Control
-Used to select which Avatar and Voice a business uses.
-
-*   **Create/Update Config:** `POST /ai/config/`
-    ```json
-    {
-      "business_id": 1,
-      "avatar_id": 10,
-      "voice_id": 5
-    }
-    ```
-    *Note:* `context_id` is NOT passed here. It is fetched automatically from the business.
+### B. System Configuration
+- **API Key**: Managed via **Django Admin -> HeyGen Global Config**. This is a system-wide singleton.
+- **Initialization**: AI Engineers can force-set a business's avatar/voice using `POST /ai/config/`.
 
 ---
 
-## 3. Flutter / Dashboard Guide
+## 2. Web Dashboard Guide (Resource Selection)
+**Role:** Business Admin (Web)  
+**Responsibility:** Allow the business to choose their visual and vocal identity.
 
-**Role:** Business Admin
-**Auth:** Authenticated User
-
-### Responsibilities
-1. View available Avatars and Voices.
-2. Select an Avatar and Voice combination for the business.
-
-### API Endpoints
-
-#### 1. Fetch Resources
-To define the selection UI:
-*   **List Avatars:** `GET /api/dashboard/avatars/`
-*   **List Voices:** `GET /api/dashboard/voices/`
-
-#### 2. Get Current Configuration
-*   **Endpoint:** `GET /api/dashboard/avatar/config/?business_id={id}`
-*   **Response:**
-    ```json
-    {
-        "id": 1,
-        "business": 1,
-        "avatar": { ... },
-        "voice": { ... },
-        "context": { ... },  // Fetched dynamically from Business model
-        "updated_at": "..."
-    }
-    ```
-
-#### 3. Save Configuration (Selection)
-*   **Endpoint:** `POST /api/dashboard/avatar/config/`
-*   **Payload:**
-    ```json
-    {
-        "business_id": 1,
-        "avatar_id": 10,
-        "voice_id": 5
-    }
-    ```
-    *   **Logic:** This only updates the selection of Avatar and Voice. It does **not** affect the Context.
+### A. Selection Workflow
+1. **List Assets**: Call `GET /api/dashboard/avatars/` and `GET /api/dashboard/voices/`.
+2. **Current Config**: Call `GET /api/dashboard/avatar/config/?business_id={id}` to see what is currently selected.
+3. **Save Selection**: Call `POST /api/dashboard/avatar/config/` with the chosen `avatar_id` and `voice_id`.
 
 ---
 
-## 4. Consumption (Runtime)
+## 3. Flutter App Guide (Consumption & Messaging)
+**Role:** End User / Business Admin (Mobile)  
+**Responsibility:** Authenticate, store identity settings, and power the AI chat.
 
-The final configuration is exposed in **Admin Login** and **Business Details** responses.
+### A. Authentication Flow
+Flutter only needs to perform a standard admin login. All necessary avatar data is injected into the response.
 
-### Data Shape
-The `avatarconfig` object contains **HeyGen UUIDs** only.
-
-```json
-"avatarconfig": {
-    "avatar_uuid_heygen": "9650a758-...",
-    "avatar_name": "Support Agent",
-    "avatar_preview_url": "https://...",
-    "voice_uuid_heygen": "b139a8fe-...",
-    "context_uuid_heygen": "75568c4f-...",
-    "heygen_api_key": "M2ZkYz..." 
-}
-```
-
-In the **Admin Login** response, it is also available at the top level:
+**Path:** `POST /api/admin/login/`  
+**Payload Received:**
 ```json
 {
-    "access": "...",
-    "refresh": "...",
-    "avatarconfig": { ... },
-    "heygen_api_key": "M2ZkYz..."
+    "access": "jwt_token",
+    "heygen_api_key": "M2ZkYz...", // Global system key
+    "avatarconfig": {
+        "avatar_uuid_heygen": "9650a758-...",
+        "avatar_name": "Support Agent",
+        "avatar_preview_url": "https://...",
+        "voice_uuid_heygen": "b139a8fe-...",
+        "context_uuid_heygen": "75568c4f-..."
+    }
 }
 ```
 
-If the business has no `BusinessAvatarConfig` record, `avatarconfig` will be `null`.
-If the business has a config but no linked `Context`, `context_uuid_heygen` will be `null`.
+### B. Mandatory Local Storage
+> [!IMPORTANT]
+> Immediately after a successful login, the Flutter app **MUST** save the `heygen_api_key` and the `avatarconfig` object (specifically the UUID fields) into persistent storage (e.g., Hive or Shared Preferences).
+
+### C. Runtime Usage (Messaging)
+When calling any AI messaging or chat endpoints, the Flutter app retrieves the UUIDs from storage and sends them in the request body.
+
+**Example Message Body:**
+```json
+{
+    "message": "User query...",
+    "avatar_uuid": "9650a758-...", // Sourced from App Storage
+    "voice_uuid": "...",           // Sourced from App Storage
+    "context_uuid": "...",         // Sourced from App Storage
+    "api_key": "M2ZkYz..."         // Sourced from App Storage
+}
+```
+
+---
+
+## 4. Key Data Mapping
+
+| Data Point | Origin | Lifecycle | Used By Flutter For |
+| :--- | :--- | :--- | :--- |
+| **API Key** | Django Admin | Only changes if key is rotated | HeyGen SDK / Auth |
+| **Context** | AI Engineer API | Set once per business | Prompting / Knowledge Base |
+| **Avatar/Voice** | Web Dashboard | Changed by Business Admin | Visuals & Audio |
