@@ -222,11 +222,11 @@ class AvatarConfigOutputSerializer(serializers.ModelSerializer):
         "context_uuid_heygen": "..."
     }
     """
-    avatar_uuid_heygen = serializers.UUIDField(source='avatar.uuid_heygen')
+    avatar_uuid_heygen = serializers.CharField(source='avatar.uuid_heygen')
     avatar_name = serializers.CharField(source='avatar.name')
-    avatar_preview_url = serializers.URLField(source='avatar.preview_url')
-    voice_uuid_heygen = serializers.UUIDField(source='voice.uuid_heygen')
-    context_uuid_heygen = serializers.UUIDField(source='context.uuid_heygen')
+    avatar_preview_url = serializers.CharField(source='avatar.preview_url')
+    voice_uuid_heygen = serializers.CharField(source='voice.uuid_heygen')
+    context_uuid_heygen = serializers.CharField(source='context.uuid_heygen')
 
     class Meta:
         model = BusinessAvatarConfig

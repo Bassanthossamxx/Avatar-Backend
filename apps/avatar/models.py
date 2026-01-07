@@ -12,7 +12,7 @@ class Voice(models.Model):
         ('female', 'Female'),
     ]
 
-    uuid_heygen = models.UUIDField(unique=True)
+    uuid_heygen = models.CharField(max_length=255, unique=True)
     name = models.CharField(max_length=255)
     language = models.CharField(max_length=10)
     gender = models.CharField(max_length=10, choices=GENDER_CHOICES)
@@ -32,9 +32,9 @@ class Avatar(models.Model):
     Avatar model - Global, managed by AI Engineer only.
     Must have a default_voice selected from voices table.
     """
-    uuid_heygen = models.UUIDField(unique=True)
+    uuid_heygen = models.CharField(max_length=255, unique=True)
     name = models.CharField(max_length=255)
-    preview_url = models.URLField(blank=True)
+    preview_url = models.CharField(max_length=500, blank=True)
     default_voice = models.ForeignKey(
         Voice,
         on_delete=models.PROTECT,
@@ -55,7 +55,7 @@ class Context(models.Model):
     Context model - Business scoped, managed by AI Engineer only.
     Business admins cannot create/update/delete contexts.
     """
-    uuid_heygen = models.UUIDField(unique=True)
+    uuid_heygen = models.CharField(max_length=255, unique=True)
     title = models.CharField(max_length=255)
     business = models.ForeignKey(
         Business,
