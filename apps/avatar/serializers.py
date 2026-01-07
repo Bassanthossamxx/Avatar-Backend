@@ -147,7 +147,7 @@ class BusinessAvatarConfigSerializer(serializers.ModelSerializer):
 class BusinessAvatarConfigCreateSerializer(serializers.ModelSerializer):
     """
     Serializer for creating/updating business avatar config.
-    Dashboard can only set avatar + voice.
+    Dashboard can only set avatar. Voice is automatically set to default.
     Context is set by AI Engineer via separate endpoint.
     """
     business_id = serializers.PrimaryKeyRelatedField(
@@ -158,18 +158,19 @@ class BusinessAvatarConfigCreateSerializer(serializers.ModelSerializer):
         queryset=Avatar.objects.all(),
         source='avatar'
     )
-    voice_id = serializers.PrimaryKeyRelatedField(
-        queryset=Voice.objects.all(),
-        source='voice'
-    )
 
     class Meta:
         model = BusinessAvatarConfig
         fields = [
             'business_id',
             'avatar_id',
-            'voice_id',
         ]
+
+    def validate(self, attrs):
+        avatar = attrs.get('avatar')
+        if avatar:
+            attrs['voice'] = avatar.default_voice
+        return attrs
 
 
 class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
@@ -187,7 +188,8 @@ class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
     )
     voice_id = serializers.PrimaryKeyRelatedField(
         queryset=Voice.objects.all(),
-        source='voice'
+        source='voice',
+        required=False
     )
 
     class Meta:
@@ -197,6 +199,15 @@ class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
             'avatar_id',
             'voice_id',
         ]
+
+    def validate(self, attrs):
+        avatar = attrs.get('avatar')
+        voice = attrs.get('voice')
+        
+        # If avatar is changed but voice is not provided, use default
+        if avatar and not voice:
+            attrs['voice'] = avatar.default_voice
+        return attrs
 
 
 # OUTPUT SERIALIZER (Final Response Shape)

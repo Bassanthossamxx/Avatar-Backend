@@ -229,9 +229,17 @@ class DashboardAvatarConfigView(APIView):
         Context must already be set by AI Engineer.
         """
         business_id = request.data.get('business_id')
+        avatar_id = request.data.get('avatar_id')
+
         if not business_id:
             return Response(
                 {'detail': 'business_id is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not avatar_id:
+            return Response(
+                {'detail': 'avatar_id is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
