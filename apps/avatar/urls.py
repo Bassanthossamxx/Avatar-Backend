@@ -8,6 +8,7 @@ from .views import (
     ContextListCreateView,
     ContextDetailView,
     AvatarConfigAIView,
+    HeyGenConfigView,
     # Dashboard endpoints
     DashboardAvatarListView,
     DashboardVoiceListView,
@@ -29,8 +30,11 @@ ai_urlpatterns = [
     path('contexts/', ContextListCreateView.as_view(), name='ai-context-list'),
     path('contexts/<int:id>/', ContextDetailView.as_view(), name='ai-context-detail'),
 
-    # Full config (AI Engineer - includes context)
+    # Full config (AI Engineer)
     path('config/', AvatarConfigAIView.as_view(), name='ai-config'),
+
+    # HeyGen Global Config
+    path('heygen/config/', HeyGenConfigView.as_view(), name='ai-heygen-config'),
 ]
 
 # Dashboard endpoints (Business selection - avatar + voice only) - included under /api/dashboard/

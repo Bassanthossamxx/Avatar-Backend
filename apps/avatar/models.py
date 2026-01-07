@@ -98,3 +98,26 @@ class BusinessAvatarConfig(models.Model):
 
     def __str__(self):
         return f"Config for {self.business.name_en}"
+
+
+class HeyGenConfig(models.Model):
+    """
+    HeyGen Configuration - Singleton.
+    Stores the global API Key used for all businesses.
+    """
+    api_key = models.CharField(max_length=512)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'heygen_configs'
+        verbose_name = "HeyGen Global Config"
+        verbose_name_plural = "HeyGen Global Config"
+
+    def save(self, *args, **kwargs):
+        if not self.pk and HeyGenConfig.objects.exists():
+            # Prevent more than one record
+            return
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return "HeyGen Global Configuration"

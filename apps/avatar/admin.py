@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Voice, Avatar, Context, BusinessAvatarConfig
+from .models import Voice, Avatar, Context, BusinessAvatarConfig, HeyGenConfig
 
 
 @admin.register(Voice)
@@ -27,3 +27,16 @@ class BusinessAvatarConfigAdmin(admin.ModelAdmin):
     list_display = ("id", "business", "avatar", "voice", "updated_at")
     search_fields = ("business__name_en", "avatar__name", "voice__name")
     list_filter = ("avatar", "voice")
+
+
+@admin.register(HeyGenConfig)
+class HeyGenConfigAdmin(admin.ModelAdmin):
+    list_display = ("id", "api_key", "updated_at")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_add_permission(self, request):
+        # Only one record allowed
+        return not HeyGenConfig.objects.exists()
+

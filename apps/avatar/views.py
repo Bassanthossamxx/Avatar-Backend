@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404
 
 from config.permissions import IsSuperUser
-from .models import Voice, Avatar, Context, BusinessAvatarConfig
+from .models import Voice, Avatar, Context, BusinessAvatarConfig, HeyGenConfig
 from .serializers import (
     VoiceSerializer,
     VoiceCreateSerializer,
@@ -17,6 +17,7 @@ from .serializers import (
     BusinessAvatarConfigSerializer,
     BusinessAvatarConfigCreateSerializer,
     BusinessAvatarConfigAICreateSerializer,
+    HeyGenConfigSerializer,
 )
 
 # AI ENGINEER ENDPOINTS (Superuser Only)
@@ -163,6 +164,45 @@ class AvatarConfigAIView(APIView):
                 'config': BusinessAvatarConfigSerializer(config).data
             },
             status=status.HTTP_200_OK if existing_config else status.HTTP_201_CREATED
+        )
+
+
+# --- HEYGEN GLOBAL CONFIG (AI Engineer Only) ---
+
+class HeyGenConfigView(APIView):
+    """
+    AI Engineer endpoint to manage the global HeyGen API Key.
+    GET: Get current API Key configuration.
+    POST: Update the API Key (only one record allowed).
+    DELETE: Not allowed.
+    """
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    def get(self, request):
+        config = HeyGenConfig.objects.first()
+        if not config:
+            return Response(
+                {'detail': 'HeyGen configuration not found.'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(HeyGenConfigSerializer(config).data)
+
+    def post(self, request):
+        config = HeyGenConfig.objects.first()
+        if config:
+            serializer = HeyGenConfigSerializer(config, data=request.data, partial=True)
+        else:
+            serializer = HeyGenConfigSerializer(data=request.data)
+
+        serializer.is_valid(raise_exception=True)
+        config = serializer.save()
+
+        return Response(
+            {
+                'detail': 'HeyGen API Key updated successfully.' if config.id else 'HeyGen API Key created successfully.',
+                'config': HeyGenConfigSerializer(config).data
+            },
+            status=status.HTTP_200_OK if config.id else status.HTTP_201_CREATED
         )
 
 

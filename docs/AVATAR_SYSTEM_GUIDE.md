@@ -46,6 +46,12 @@ The **Context** is a business-wide setting managed solely by AI Engineers. It is
 *   **List:** `GET /ai/contexts/?business_id={id}`
 *   **Update/Delete:** `PUT/DELETE /ai/contexts/{id}/`
 
+#### HeyGen Global API Key
+Managed as a singleton (only one record).
+*   **Create/Update:** `POST /ai/heygen/config/`
+    *   `api_key` (String)
+*   **View:** `GET /ai/heygen/config/`
+
 #### Configuration Control
 Used to select which Avatar and Voice a business uses.
 
@@ -118,7 +124,18 @@ The `avatarconfig` object contains **HeyGen UUIDs** only.
     "avatar_name": "Support Agent",
     "avatar_preview_url": "https://...",
     "voice_uuid_heygen": "b139a8fe-...",
-    "context_uuid_heygen": "75568c4f-..." // Sourced from the business's linked Context
+    "context_uuid_heygen": "75568c4f-...",
+    "heygen_api_key": "M2ZkYz..." 
+}
+```
+
+In the **Admin Login** response, it is also available at the top level:
+```json
+{
+    "access": "...",
+    "refresh": "...",
+    "avatarconfig": { ... },
+    "heygen_api_key": "M2ZkYz..."
 }
 ```
 

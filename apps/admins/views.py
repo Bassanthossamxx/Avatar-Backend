@@ -158,6 +158,7 @@ class AdminLoginView(APIView):
                     "business": admin.business_id,
                 },
                 "avatarconfig": avatarconfig,
+                "heygen_api_key": avatarconfig.get("heygen_api_key") if avatarconfig else None,
             },
             status=200
         )
