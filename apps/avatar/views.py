@@ -1,12 +1,16 @@
 from rest_framework.views import APIView
-from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
+from rest_framework.generics import (
+    ListCreateAPIView,
+    RetrieveUpdateDestroyAPIView,
+    CreateAPIView,
+    UpdateAPIView,
+)
 from rest_framework.response import Response
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
-from django.shortcuts import get_object_or_404
 
 from config.permissions import IsSuperUser
-from .models import Voice, Avatar, Context, BusinessAvatarConfig, HeyGenConfig
+from .models import Voice, Avatar, Context, BusinessAvatarConfig
 from .serializers import (
     VoiceSerializer,
     VoiceCreateSerializer,
@@ -14,9 +18,9 @@ from .serializers import (
     AvatarCreateSerializer,
     ContextSerializer,
     ContextCreateSerializer,
+    ContextUpdateSerializer,
     BusinessAvatarConfigSerializer,
     BusinessAvatarConfigCreateSerializer,
-    BusinessAvatarConfigAICreateSerializer,
 )
 
 # AI ENGINEER ENDPOINTS (Superuser Only)
@@ -54,7 +58,7 @@ class AvatarListCreateView(ListCreateAPIView):
     GET: List all avatars with their default voices
     POST: Create a new avatar (AI Engineer only)
     """
-    queryset = Avatar.objects.select_related('default_voice').all()
+    queryset = Avatar.objects.all()
     permission_classes = [IsAuthenticated, IsSuperUser]
 
     def get_serializer_class(self):
@@ -67,7 +71,7 @@ class AvatarDetailView(RetrieveUpdateDestroyAPIView):
     """
     GET/PUT/PATCH/DELETE: Manage a single avatar (AI Engineer only)
     """
-    queryset = Avatar.objects.select_related('default_voice').all()
+    queryset = Avatar.objects.all()
     serializer_class = AvatarSerializer
     lookup_field = 'id'
     permission_classes = [IsAuthenticated, IsSuperUser]
@@ -75,97 +79,67 @@ class AvatarDetailView(RetrieveUpdateDestroyAPIView):
 
 # --- CONTEXT ENDPOINTS ---
 
-class ContextListCreateView(ListCreateAPIView):
+class ContextCreateView(CreateAPIView):
     """
-    GET: List contexts (filter by business_id)
     POST: Create a new context for a business (AI Engineer only)
     """
     permission_classes = [IsAuthenticated, IsSuperUser]
+    serializer_class = ContextCreateSerializer
 
-    def get_queryset(self):
-        queryset = Context.objects.select_related('business').all()
-        business_id = self.request.query_params.get('business_id')
-        if business_id:
-            queryset = queryset.filter(business_id=business_id)
-        return queryset
-
-    def get_serializer_class(self):
-        if self.request.method == 'POST':
-            return ContextCreateSerializer
-        return ContextSerializer
-
-
-class ContextDetailView(RetrieveUpdateDestroyAPIView):
-    """
-    GET/PUT/PATCH/DELETE: Manage a single context (AI Engineer only)
-    """
-    queryset = Context.objects.select_related('business').all()
-    serializer_class = ContextSerializer
-    lookup_field = 'id'
-    permission_classes = [IsAuthenticated, IsSuperUser]
-
-
-# --- AVATAR CONFIG (AI Engineer - Full Control) ---
-
-class AvatarConfigAIView(APIView):
-    """
-    AI Engineer endpoint to create/update full config including context.
-    GET: Get config by business_id
-    POST: Create or update config (includes context_id)
-    """
-    permission_classes = [IsAuthenticated, IsSuperUser]
-
-    def get(self, request):
-        business_id = request.query_params.get('business_id')
+    def create(self, request, *args, **kwargs):
+        """Create a context only if the business does not already have one."""
+        business_id = request.data.get('business_id')
         if not business_id:
             return Response(
-                {'detail': 'business_id query param required'},
+                {'detail': 'business_id is required'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        try:
-            config = BusinessAvatarConfig.objects.select_related(
-                'avatar', 'avatar__default_voice', 'voice', 'business'
-            ).get(business_id=business_id)
-            return Response(BusinessAvatarConfigSerializer(config).data)
-        except BusinessAvatarConfig.DoesNotExist:
+        existing = Context.objects.filter(business_id=business_id).first()
+        if existing:
             return Response(
-                {'detail': 'No config found for this business'},
-                status=status.HTTP_404_NOT_FOUND
+                {
+                    'detail': 'Context already exists for this business. Use PUT/PATCH on /ai/contexts/{id}/ to update.',
+                    'context_id': existing.id,
+                },
+                status=status.HTTP_409_CONFLICT
             )
 
-    def post(self, request):
-        """Create or update a business avatar config (AI Engineer)."""
-        business_id = request.data.get('business_id')
-
-        # Check if config exists for update
-        existing_config = None
-        if business_id:
-            existing_config = BusinessAvatarConfig.objects.filter(
-                business_id=business_id
-            ).first()
-
-        if existing_config:
-            serializer = BusinessAvatarConfigAICreateSerializer(
-                existing_config,
-                data=request.data,
-                partial=True
-            )
-        else:
-            serializer = BusinessAvatarConfigAICreateSerializer(data=request.data)
-
+        serializer = ContextCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        config = serializer.save()
+        context = serializer.save()
 
         return Response(
             {
-                'detail': 'Config updated successfully' if existing_config else 'Config created successfully',
-                'config': BusinessAvatarConfigSerializer(config).data
+                'detail': 'Context created successfully',
+                'context': ContextSerializer(context).data,
             },
-            status=status.HTTP_200_OK if existing_config else status.HTTP_201_CREATED
+            status=status.HTTP_201_CREATED
         )
 
 
+class ContextUpdateView(UpdateAPIView):
+    """
+    PUT/PATCH: Update a single context (AI Engineer only)
+    """
+    queryset = Context.objects.select_related('business').all()
+    serializer_class = ContextUpdateSerializer
+    lookup_field = 'id'
+    permission_classes = [IsAuthenticated, IsSuperUser]
+
+    def update(self, request, *args, **kwargs):
+        # Prevent changing the business of an existing context
+        if 'business' in request.data or 'business_id' in request.data:
+            return Response(
+                {'detail': 'Context business cannot be changed.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        response = super().update(request, *args, **kwargs)
+
+        # Return the full context shape (includes business + business_name) in responses.
+        instance = self.get_object()
+        response.data = ContextSerializer(instance).data
+        return response
 
 
 # DASHBOARD ENDPOINTS (Business Selection)
@@ -178,7 +152,7 @@ class DashboardAvatarListView(APIView):
     permission_classes = [IsAuthenticated, IsSuperUser]
 
     def get(self, request):
-        avatars = Avatar.objects.select_related('default_voice').all()
+        avatars = Avatar.objects.all()
         return Response(AvatarSerializer(avatars, many=True).data)
 
 
@@ -214,7 +188,7 @@ class DashboardAvatarConfigView(APIView):
 
         try:
             config = BusinessAvatarConfig.objects.select_related(
-                'avatar', 'avatar__default_voice', 'voice', 'business'
+                'avatar', 'voice', 'business'
             ).get(business_id=business_id)
             return Response(BusinessAvatarConfigSerializer(config).data)
         except BusinessAvatarConfig.DoesNotExist:
@@ -248,7 +222,7 @@ class DashboardAvatarConfigView(APIView):
             existing_config = BusinessAvatarConfig.objects.get(business_id=business_id)
         except BusinessAvatarConfig.DoesNotExist:
             return Response(
-                {'detail': 'No config found for this business. Initial setup required (Avatar + Voice select).'},
+                {'detail': 'No config found for this business. Initial setup required.'},
                 status=status.HTTP_404_NOT_FOUND
             )
 

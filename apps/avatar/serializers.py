@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Voice, Avatar, Context, BusinessAvatarConfig, HeyGenConfig
+from .models import Voice, Avatar, Context, BusinessAvatarConfig
 from apps.business.models import Business
 
 # VOICE SERIALIZERS
@@ -37,8 +37,7 @@ class VoiceCreateSerializer(serializers.ModelSerializer):
 # AVATAR SERIALIZERS
 
 class AvatarSerializer(serializers.ModelSerializer):
-    """Avatar serializer with default_voice details."""
-    default_voice = VoiceSerializer(read_only=True)
+    """Avatar serializer."""
 
     class Meta:
         model = Avatar
@@ -47,7 +46,6 @@ class AvatarSerializer(serializers.ModelSerializer):
             'uuid_heygen',
             'name',
             'preview_url',
-            'default_voice',
             'created_at',
         ]
         read_only_fields = ['id', 'created_at']
@@ -55,12 +53,6 @@ class AvatarSerializer(serializers.ModelSerializer):
 
 class AvatarCreateSerializer(serializers.ModelSerializer):
     """Serializer for creating an avatar (AI Engineer only)."""
-    default_voice_id = serializers.PrimaryKeyRelatedField(
-        queryset=Voice.objects.all(),
-        source='default_voice',
-        write_only=True
-    )
-
     class Meta:
         model = Avatar
         fields = [
@@ -68,13 +60,7 @@ class AvatarCreateSerializer(serializers.ModelSerializer):
             'uuid_heygen',
             'name',
             'preview_url',
-            'default_voice_id',
         ]
-
-    def validate_default_voice_id(self, value):
-        if not value:
-            raise serializers.ValidationError("default_voice is required.")
-        return value
 
 
 # CONTEXT SERIALIZERS (AI Engineer only)
@@ -111,6 +97,17 @@ class ContextCreateSerializer(serializers.ModelSerializer):
             'uuid_heygen',
             'title',
             'business_id',
+        ]
+
+
+class ContextUpdateSerializer(serializers.ModelSerializer):
+    """Serializer for updating a context (AI Engineer only). Business is immutable."""
+
+    class Meta:
+        model = Context
+        fields = [
+            'uuid_heygen',
+            'title',
         ]
 
 
@@ -158,38 +155,11 @@ class BusinessAvatarConfigCreateSerializer(serializers.ModelSerializer):
         queryset=Avatar.objects.all(),
         source='avatar'
     )
-
-    class Meta:
-        model = BusinessAvatarConfig
-        fields = [
-            'business_id',
-            'avatar_id',
-        ]
-
-    def validate(self, attrs):
-        avatar = attrs.get('avatar')
-        if avatar:
-            attrs['voice'] = avatar.default_voice
-        return attrs
-
-
-class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
-    """
-    Serializer for AI Engineer to create/update full config.
-    Note: Context is managed separately on the Business model.
-    """
-    business_id = serializers.PrimaryKeyRelatedField(
-        queryset=Business.objects.all(),
-        source='business'
-    )
-    avatar_id = serializers.PrimaryKeyRelatedField(
-        queryset=Avatar.objects.all(),
-        source='avatar'
-    )
     voice_id = serializers.PrimaryKeyRelatedField(
         queryset=Voice.objects.all(),
         source='voice',
-        required=False
+        required=False,
+        allow_null=True
     )
 
     class Meta:
@@ -201,12 +171,8 @@ class BusinessAvatarConfigAICreateSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        avatar = attrs.get('avatar')
-        voice = attrs.get('voice')
-        
-        # If avatar is changed but voice is not provided, use default
-        if avatar and not voice:
-            attrs['voice'] = avatar.default_voice
+        # Dashboard may update avatar and optionally voice.
+        # If voice is omitted, keep the existing voice (or None for new records).
         return attrs
 
 
@@ -216,29 +182,47 @@ class AvatarConfigOutputSerializer(serializers.ModelSerializer):
     """
     Final response shape for avatarconfig.
     Returns only HeyGen UUIDs - no internal IDs exposed.
+    Required for login/business details:
+    - always include avatar_id + context_id
+    - include voice_id only if present
     """
-    avatar_uuid_heygen = serializers.CharField(source='avatar.uuid_heygen')
+    avatar_id = serializers.CharField(source='avatar.uuid_heygen')
     avatar_name = serializers.CharField(source='avatar.name')
     avatar_preview_url = serializers.CharField(source='avatar.preview_url')
-    voice_uuid_heygen = serializers.CharField(source='voice.uuid_heygen')
-    context_uuid_heygen = serializers.SerializerMethodField()
+    context_id = serializers.SerializerMethodField()
+    voice_id = serializers.SerializerMethodField()
 
     class Meta:
         model = BusinessAvatarConfig
         fields = [
-            'avatar_uuid_heygen',
+            'avatar_id',
             'avatar_name',
             'avatar_preview_url',
-            'voice_uuid_heygen',
-            'context_uuid_heygen',
+            'context_id',
+            'voice_id',
         ]
 
 
-    def get_context_uuid_heygen(self, obj):
+    def get_context_id(self, obj):
         try:
             return obj.business.context.uuid_heygen
         except Exception:
             return None
+
+    def get_voice_id(self, obj):
+        try:
+            if obj.voice_id:
+                return obj.voice.uuid_heygen
+            return None
+        except Exception:
+            return None
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Requirement: if there is voice_id return it, else do not return voice_id
+        if data.get('voice_id') is None:
+            data.pop('voice_id', None)
+        return data
 
 
 def get_avatarconfig_for_business(business):

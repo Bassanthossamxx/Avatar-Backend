@@ -5,9 +5,8 @@ from .views import (
     VoiceDetailView,
     AvatarListCreateView,
     AvatarDetailView,
-    ContextListCreateView,
-    ContextDetailView,
-    AvatarConfigAIView,
+    ContextCreateView,
+    ContextUpdateView,
     # Dashboard endpoints
     DashboardAvatarListView,
     DashboardVoiceListView,
@@ -25,11 +24,8 @@ ai_urlpatterns = [
     path('avatars/<int:id>/', AvatarDetailView.as_view(), name='ai-avatar-detail'),
 
     # Contexts
-    path('contexts/', ContextListCreateView.as_view(), name='ai-context-list'),
-    path('contexts/<int:id>/', ContextDetailView.as_view(), name='ai-context-detail'),
-
-    # Full config (AI Engineer)
-    path('config/', AvatarConfigAIView.as_view(), name='ai-config'),
+    path('contexts/', ContextCreateView.as_view(), name='ai-context-create'),
+    path('contexts/<int:id>/', ContextUpdateView.as_view(), name='ai-context-update'),
 ]
 
 # Dashboard endpoints (Business selection - avatar + voice only) - included under /api/dashboard/

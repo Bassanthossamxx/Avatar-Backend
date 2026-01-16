@@ -11,7 +11,7 @@ class VoiceAdmin(admin.ModelAdmin):
 
 @admin.register(Avatar)
 class AvatarAdmin(admin.ModelAdmin):
-    list_display = ("id", "name", "default_voice", "uuid_heygen", "created_at")
+    list_display = ("id", "name", "uuid_heygen", "created_at")
     search_fields = ("name", "uuid_heygen")
 
 
@@ -20,6 +20,9 @@ class ContextAdmin(admin.ModelAdmin):
     list_display = ("id", "title", "business", "uuid_heygen", "created_at")
     search_fields = ("title", "uuid_heygen", "business__name_en")
     list_filter = ("business",)
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(BusinessAvatarConfig)

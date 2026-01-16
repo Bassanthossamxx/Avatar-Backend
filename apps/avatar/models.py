@@ -29,16 +29,12 @@ class Voice(models.Model):
 class Avatar(models.Model):
     """
     Avatar model - Global, managed by AI Engineer only.
-    Must have a default_voice selected from voices table.
+    No default voice is stored on avatar.
+    Voice selection is optional and configured per business in BusinessAvatarConfig.
     """
     uuid_heygen = models.CharField(max_length=255, unique=True)
     name = models.CharField(max_length=255)
     preview_url = models.CharField(max_length=500, blank=True)
-    default_voice = models.ForeignKey(
-        Voice,
-        on_delete=models.PROTECT,
-        related_name='default_for_avatars'
-    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -89,7 +85,9 @@ class BusinessAvatarConfig(models.Model):
     )
     voice = models.ForeignKey(
         Voice,
-        on_delete=models.PROTECT
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True
     )
     updated_at = models.DateTimeField(auto_now=True)
 

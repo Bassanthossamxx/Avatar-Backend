@@ -81,6 +81,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
     clients = ClientSerializer(many=True, read_only=True)
     admins = AdminSerializer(many=True, read_only=True)
     avatarconfig = serializers.SerializerMethodField()
+    heygen_api_key = serializers.SerializerMethodField()
 
     class Meta:
         model = Business
@@ -104,6 +105,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'clients',
             'admins',
             'avatarconfig',
+            'heygen_api_key',
         ]
         read_only_fields = [
             'id',
@@ -113,6 +115,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'clients',
             'admins',
             'avatarconfig',
+            'heygen_api_key',
         ]
 
     def get_payments(self, obj):
@@ -123,6 +126,11 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
         """Return avatarconfig with HeyGen UUIDs only."""
         from apps.avatar.serializers import get_avatarconfig_for_business
         return get_avatarconfig_for_business(obj)
+
+    def get_heygen_api_key(self, obj):
+        from apps.avatar.models import HeyGenConfig
+        heygen_config = HeyGenConfig.objects.first()
+        return heygen_config.api_key if heygen_config else None
 
 
 
