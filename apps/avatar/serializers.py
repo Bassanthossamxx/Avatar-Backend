@@ -236,4 +236,14 @@ def get_avatarconfig_for_business(business):
         ).get(business=business)
         return AvatarConfigOutputSerializer(config).data
     except BusinessAvatarConfig.DoesNotExist:
+        # Fallback: if a HeyGen context exists for the business, return it even
+        # when avatar/voice config is not created yet.
+        try:
+            context_uuid = business.context.uuid_heygen
+        except Exception:
+            context_uuid = None
+
+        if context_uuid:
+            return {"context_id": context_uuid}
+
         return None
