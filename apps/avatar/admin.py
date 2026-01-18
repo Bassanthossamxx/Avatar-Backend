@@ -22,7 +22,8 @@ class ContextAdmin(admin.ModelAdmin):
     list_filter = ("business",)
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        # Allow deleting contexts from admin (superuser only).
+        return bool(getattr(request.user, "is_superuser", False))
 
 
 @admin.register(BusinessAvatarConfig)
