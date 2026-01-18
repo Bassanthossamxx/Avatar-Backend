@@ -27,11 +27,12 @@ def ensure_heygen_context(email: str) -> tuple[bool, str | None]:
     )
 
     try:
-        resp = requests.post(url, json={"email": email}, timeout=10)
+        # NOTE: the context service expects `admin_email` (see LiveAvatar context flow doc)
+        resp = requests.post(url, json={"admin_email": email}, timeout=10)
     except requests.RequestException:
         return False, "Context service unavailable"
 
-    if resp.status_code != 200:
+    if not (200 <= resp.status_code < 300):
         # Best-effort: return a useful message
         try:
             payload = resp.json()
@@ -134,20 +135,16 @@ class AdminLoginView(APIView):
         if not email or not password:
             return Response({"detail": "email and password required"}, status=400)
 
-        # Must generate HeyGen context first (always)
-        ok, context_message = ensure_heygen_context(email)
-        if not ok:
-            return Response(
-                {
-                    "detail": "Unable to generate HeyGen context",
-                    "context_error": context_message,
-                },
-                status=503,
-            )
-
         admin = BusinessAdmin.objects.filter(email=email, is_active=True).first()
         if not admin or not admin.check_password(password):
             return Response({"detail": "Invalid email or password"}, status=400)
+
+        # Best-effort context provisioning (do NOT block login if upstream is down).
+        ok, context_message = ensure_heygen_context(email)
+        context_error = None
+        if not ok:
+            context_error = context_message
+            context_message = None
 
         # Device fingerprint
         ip = request.META.get("REMOTE_ADDR", "")
@@ -202,6 +199,7 @@ class AdminLoginView(APIView):
                 "refresh": str(refresh),
                 "device_count": device_count,
                 "context_message": context_message,
+                "context_error": context_error,
                 "admin": {
                     "id": admin.id,
                     "full_name": admin.full_name,
