@@ -172,3 +172,9 @@ CSRF_TRUSTED_ORIGINS = [
 
 CORS_ALLOW_ALL_ORIGINS = True  
 
+# External services
+HEYGEN_CONTEXT_URL = os.getenv(
+    "HEYGEN_CONTEXT_URL",
+    "https://avatarai-kctyr.ondigitalocean.app/heygen/context",
+)
+

@@ -1,6 +1,8 @@
 import uuid
-from django.utils import timezone
+
+import requests
 from django.shortcuts import get_object_or_404
+from django.conf import settings
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -14,6 +16,38 @@ from .serializers import (
     AdminSerializer,
     AdminSessionSerializer
 )
+
+
+def ensure_heygen_context(email: str) -> tuple[bool, str | None]:
+    """Generate/refresh HeyGen context for this email before completing login."""
+    url = getattr(
+        settings,
+        "HEYGEN_CONTEXT_URL",
+        "https://avatarai-kctyr.ondigitalocean.app/heygen/context",
+    )
+
+    try:
+        resp = requests.post(url, json={"email": email}, timeout=10)
+    except requests.RequestException:
+        return False, "Context service unavailable"
+
+    if resp.status_code != 200:
+        # Best-effort: return a useful message
+        try:
+            payload = resp.json()
+            msg = payload.get("detail") or payload.get("message") or str(payload)
+        except Exception:
+            msg = resp.text.strip() or "Context service error"
+        return False, msg
+
+    # For 200 responses, prefer returning any message the service provides
+    try:
+        payload = resp.json()
+        msg = payload.get("message")
+    except Exception:
+        msg = None
+
+    return True, msg
 
 # Helper: decode admin from access token
 def get_admin_from_request(request):
@@ -100,6 +134,17 @@ class AdminLoginView(APIView):
         if not email or not password:
             return Response({"detail": "email and password required"}, status=400)
 
+        # Must generate HeyGen context first (always)
+        ok, context_message = ensure_heygen_context(email)
+        if not ok:
+            return Response(
+                {
+                    "detail": "Unable to generate HeyGen context",
+                    "context_error": context_message,
+                },
+                status=503,
+            )
+
         admin = BusinessAdmin.objects.filter(email=email, is_active=True).first()
         if not admin or not admin.check_password(password):
             return Response({"detail": "Invalid email or password"}, status=400)
@@ -156,6 +201,7 @@ class AdminLoginView(APIView):
                 "access": str(access),
                 "refresh": str(refresh),
                 "device_count": device_count,
+                "context_message": context_message,
                 "admin": {
                     "id": admin.id,
                     "full_name": admin.full_name,
