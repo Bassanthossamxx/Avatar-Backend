@@ -21,6 +21,7 @@ from .serializers import (
     ContextUpdateSerializer,
     BusinessAvatarConfigSerializer,
     BusinessAvatarConfigCreateSerializer,
+    AvatarConfigOutputSerializer,
 )
 
 # AI ENGINEER ENDPOINTS (Superuser Only)
@@ -222,27 +223,23 @@ class DashboardAvatarConfigView(APIView):
 
         business = validation_serializer.validated_data['business']
 
-        # Config must exist (created by AI Engineer with context)
-        try:
-            existing_config = BusinessAvatarConfig.objects.get(business=business)
-        except BusinessAvatarConfig.DoesNotExist:
-            return Response(
-                {'detail': 'No config found for this business. Initial setup required.'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+        existing_config = BusinessAvatarConfig.objects.filter(business=business).first()
+        created = existing_config is None
 
         serializer = BusinessAvatarConfigCreateSerializer(
-            existing_config,
+            instance=existing_config,
             data=payload,
             partial=False,
         )
         serializer.is_valid(raise_exception=True)
         config = serializer.save()
 
+        output = AvatarConfigOutputSerializer(config).data
+
         return Response(
             {
-                'detail': 'Config updated successfully',
-                'config': BusinessAvatarConfigSerializer(config).data
+                'detail': 'Config created successfully' if created else 'Config updated successfully',
+                'config': output,
             },
-            status=status.HTTP_200_OK
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
