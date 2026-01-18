@@ -1,4 +1,5 @@
 import uuid
+import logging
 
 import requests
 from django.shortcuts import get_object_or_404
@@ -16,6 +17,9 @@ from .serializers import (
     AdminSerializer,
     AdminSessionSerializer
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def ensure_heygen_context(email: str) -> tuple[bool, str | None]:
@@ -142,9 +146,15 @@ class AdminLoginView(APIView):
         # Best-effort context provisioning (do NOT block login if upstream is down).
         ok, context_message = ensure_heygen_context(email)
         context_error = None
-        if not ok:
+        if ok:
+            if context_message:
+                logger.info("HeyGen context provisioning ok for %s: %s", email, context_message)
+            else:
+                logger.info("HeyGen context provisioning ok for %s", email)
+        else:
             context_error = context_message
             context_message = None
+            logger.warning("HeyGen context provisioning failed for %s: %s", email, context_error)
 
         # Device fingerprint
         ip = request.META.get("REMOTE_ADDR", "")
@@ -193,24 +203,22 @@ class AdminLoginView(APIView):
         heygen_config = HeyGenConfig.objects.first()
         heygen_api_key = heygen_config.api_key if heygen_config else None
 
-        return Response(
-            {
-                "access": str(access),
-                "refresh": str(refresh),
-                "device_count": device_count,
-                "context_message": context_message,
-                "context_error": context_error,
-                "admin": {
-                    "id": admin.id,
-                    "full_name": admin.full_name,
-                    "email": admin.email,
-                    "business": admin.business_id,
-                },
-                "avatarconfig": avatarconfig,
-                "heygen_api_key": heygen_api_key,
+        payload = {
+            "access": str(access),
+            "refresh": str(refresh),
+            "device_count": device_count,
+            "admin": {
+                "id": admin.id,
+                "full_name": admin.full_name,
+                "email": admin.email,
+                "business": admin.business_id,
             },
-            status=200
-        )
+            "avatarconfig": avatarconfig,
+            "heygen_api_key": heygen_api_key,
+        }
+        # Keep context provisioning details out of the API response.
+        # They are logged server-side to avoid returning noisy/null fields.
+        return Response(payload, status=200)
 # ADMIN LOGOUT
 class AdminLogoutView(APIView):
     permission_classes = [permissions.AllowAny]
