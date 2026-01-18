@@ -193,8 +193,12 @@ class AdminListView(APIView):
 
     def get(self, request):
         business_id = request.query_params.get("business")
-        if not business_id:
-            return Response({"detail": "business param required"}, status=400)
 
-        admins = BusinessAdmin.objects.filter(business_id=business_id)
-        return Response(AdminSerializer(admins, many=True).data)
+        admins = BusinessAdmin.objects.all()
+        if business_id:
+            admins = admins.filter(business_id=business_id)
+
+        data = list(
+            admins.order_by("email").values("email", "business_id")
+        )
+        return Response(data, status=200)
