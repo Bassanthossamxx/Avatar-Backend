@@ -202,24 +202,29 @@ class DashboardAvatarConfigView(APIView):
         Update avatar + voice selection only.
         Context must already be set by AI Engineer.
         """
-        business_id = request.data.get('business_id')
-        avatar_id = request.data.get('avatar_id')
+        # Only accept business_id + avatar_id; voice is optional.
+        # Also accept "voice" as an alias for "voice_id".
+        incoming_voice = request.data.get('voice_id', None)
+        if incoming_voice is None:
+            incoming_voice = request.data.get('voice', None)
 
-        if not business_id:
-            return Response(
-                {'detail': 'business_id is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        payload = {
+            'business_id': request.data.get('business_id', None),
+            'avatar_id': request.data.get('avatar_id', None),
+        }
+        if 'voice_id' in request.data or 'voice' in request.data:
+            payload['voice_id'] = incoming_voice
 
-        if not avatar_id:
-            return Response(
-                {'detail': 'avatar_id is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
+        # Validate required fields and PKs with DRF-style errors.
+        validation_serializer = BusinessAvatarConfigCreateSerializer(data=payload)
+        if not validation_serializer.is_valid():
+            return Response(validation_serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        business = validation_serializer.validated_data['business']
 
         # Config must exist (created by AI Engineer with context)
         try:
-            existing_config = BusinessAvatarConfig.objects.get(business_id=business_id)
+            existing_config = BusinessAvatarConfig.objects.get(business=business)
         except BusinessAvatarConfig.DoesNotExist:
             return Response(
                 {'detail': 'No config found for this business. Initial setup required.'},
@@ -228,8 +233,8 @@ class DashboardAvatarConfigView(APIView):
 
         serializer = BusinessAvatarConfigCreateSerializer(
             existing_config,
-            data=request.data,
-            partial=True
+            data=payload,
+            partial=False,
         )
         serializer.is_valid(raise_exception=True)
         config = serializer.save()
