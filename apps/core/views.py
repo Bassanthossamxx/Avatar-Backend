@@ -4,7 +4,13 @@ from rest_framework.views import APIView
 from rest_framework import status, permissions
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .serializers import SuperuserTokenSerializer, SuperuserLogoutSerializer
+from config.permissions import IsSuperUser
+from .serializers import (
+    SuperuserTokenSerializer,
+    SuperuserLogoutSerializer,
+    SuperuserProfileSerializer,
+    SuperuserChangePasswordSerializer,
+)
 
 
 class SuperuserLoginView(APIView):
@@ -45,4 +51,28 @@ class SuperuserLogoutView(APIView):
         return Response({'detail': 'Logged out successfully.'}, status=status.HTTP_205_RESET_CONTENT)
 
 
-# Placeholder views for upcoming admin login/logout flows will live here.
+class SuperuserProfileView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperUser]
+
+    def get(self, request, *args, **kwargs):
+        """Return profile info for the authenticated superuser."""
+        serializer = SuperuserProfileSerializer(request.user)
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class SuperuserChangePasswordView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperUser]
+
+    def post(self, request, *args, **kwargs):
+        """Change password for the authenticated superuser."""
+        serializer = SuperuserChangePasswordSerializer(data=request.data, context={"request": request})
+        serializer.is_valid(raise_exception=True)
+
+        user = request.user
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password"])
+
+        return Response({"detail": "Password changed successfully."}, status=status.HTTP_200_OK)
+
+
+
