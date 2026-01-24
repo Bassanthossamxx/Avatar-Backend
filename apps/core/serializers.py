@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken, TokenError
 
+from .models import SuperuserProfile
+
 
 class SuperuserTokenSerializer(serializers.Serializer):
     username = serializers.CharField()
@@ -38,6 +40,8 @@ class SuperuserLogoutSerializer(serializers.Serializer):
 
 
 class SuperuserProfileSerializer(serializers.ModelSerializer):
+    profile_image = serializers.SerializerMethodField()
+
     class Meta:
         model = get_user_model()
         fields = [
@@ -46,6 +50,7 @@ class SuperuserProfileSerializer(serializers.ModelSerializer):
             "email",
             "first_name",
             "last_name",
+            "profile_image",
             "is_superuser",
             "is_staff",
             "is_active",
@@ -53,6 +58,39 @@ class SuperuserProfileSerializer(serializers.ModelSerializer):
             "date_joined",
         ]
         read_only_fields = fields
+
+    def get_profile_image(self, obj):
+        profile = getattr(obj, "superuser_profile", None)
+        if not profile or not profile.profile_image:
+            return None
+        request = self.context.get("request")
+        url = profile.profile_image.url
+        return request.build_absolute_uri(url) if request else url
+
+
+class SuperuserProfileUpdateSerializer(serializers.ModelSerializer):
+    profile_image = serializers.ImageField(required=False, allow_null=True)
+
+    class Meta:
+        model = get_user_model()
+        fields = [
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "profile_image",
+        ]
+
+    def update(self, instance, validated_data):
+        profile_image = validated_data.pop("profile_image", None)
+        instance = super().update(instance, validated_data)
+
+        if profile_image is not None:
+            profile, _ = SuperuserProfile.objects.get_or_create(user=instance)
+            profile.profile_image = profile_image
+            profile.save(update_fields=["profile_image", "updated_at"])
+
+        return instance
 
 
 class SuperuserChangePasswordSerializer(serializers.Serializer):

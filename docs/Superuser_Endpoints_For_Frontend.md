@@ -87,6 +87,7 @@ Response 200 (success):
   "email": "admin@example.com",
   "first_name": "",
   "last_name": "",
+  "profile_image": "https://your-domain.com/media/superuser_profiles/1/avatar.png",
   "is_superuser": true,
   "is_staff": true,
   "is_active": true,
@@ -174,7 +175,81 @@ Response 403 (forbidden):
 }
 ```
 
+---
+
+## 5) Update Superuser Profile (same endpoint)
+PATCH /api/superuser/me/
+PUT /api/superuser/me/
+
+Auth: Bearer access token (superuser)
+
+Content-Type:
+- For text-only updates: application/json
+- For image upload: multipart/form-data
+
+Request body (JSON example):
+```
+{
+  "first_name": "John",
+  "last_name": "Doe",
+  "email": "admin@example.com",
+  "username": "admin"
+}
+```
+
+Request body (multipart example):
+```
+profile_image: <file>
+first_name: John
+last_name: Doe
+```
+
+Response 200 (success):
+```
+{
+  "id": 1,
+  "username": "admin",
+  "email": "admin@example.com",
+  "first_name": "John",
+  "last_name": "Doe",
+  "profile_image": "https://your-domain.com/media/superuser_profiles/1/avatar.png",
+  "is_superuser": true,
+  "is_staff": true,
+  "is_active": true,
+  "last_login": "2026-01-23T10:10:00Z",
+  "date_joined": "2025-12-01T12:00:00Z"
+}
+```
+
+Response 400 (validation error):
+```
+{
+  "email": ["Enter a valid email address."]
+}
+```
+
+Response 400 (invalid file):
+```
+{
+  "profile_image": ["Upload a valid image. The file you uploaded was either not an image or a corrupted image."]
+}
+```
+
+Response 401 (unauthorized):
+```
+{
+  "detail": "Authentication credentials were not provided."
+}
+```
+
+Response 403 (forbidden):
+```
+{
+  "detail": "You do not have permission to perform this action."
+}
+```
+
 Errors:
-- 400: Old password incorrect, passwords do not match, or password validation failure
+- 400: Validation error (invalid email/username, invalid file, etc.)
 - 401: Missing/invalid token
 - 403: Not a superuser

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework import status, permissions
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from config.permissions import IsSuperUser
@@ -9,6 +10,7 @@ from .serializers import (
     SuperuserTokenSerializer,
     SuperuserLogoutSerializer,
     SuperuserProfileSerializer,
+    SuperuserProfileUpdateSerializer,
     SuperuserChangePasswordSerializer,
 )
 
@@ -53,11 +55,32 @@ class SuperuserLogoutView(APIView):
 
 class SuperuserProfileView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperUser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get(self, request, *args, **kwargs):
         """Return profile info for the authenticated superuser."""
-        serializer = SuperuserProfileSerializer(request.user)
+        serializer = SuperuserProfileSerializer(request.user, context={"request": request})
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def patch(self, request, *args, **kwargs):
+        """Update profile info for the authenticated superuser (partial)."""
+        serializer = SuperuserProfileUpdateSerializer(
+            request.user, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        output = SuperuserProfileSerializer(request.user, context={"request": request})
+        return Response(output.data, status=status.HTTP_200_OK)
+
+    def put(self, request, *args, **kwargs):
+        """Update profile info for the authenticated superuser (full)."""
+        serializer = SuperuserProfileUpdateSerializer(request.user, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        output = SuperuserProfileSerializer(request.user, context={"request": request})
+        return Response(output.data, status=status.HTTP_200_OK)
 
 
 class SuperuserChangePasswordView(APIView):

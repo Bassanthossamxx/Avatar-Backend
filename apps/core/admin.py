@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.admin.sites import NotRegistered
 
+from .models import SuperuserProfile
 
 User = get_user_model()
 
@@ -38,3 +39,9 @@ except NotRegistered:
     pass
 
 admin.site.register(User, UserAdmin)
+
+
+@admin.register(SuperuserProfile)
+class SuperuserProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "profile_image", "updated_at")
+    search_fields = ("user__username", "user__email")
