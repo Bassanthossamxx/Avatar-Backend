@@ -153,7 +153,7 @@ class DashboardAvatarConfigView(APIView):
 
         try:
             config = BusinessAvatarConfig.objects.select_related(
-                'avatar', 'avatar__voice', 'business'
+                'avatar', 'business'
             ).get(business_id=business_id)
             return Response(BusinessAvatarConfigSerializer(config).data)
         except BusinessAvatarConfig.DoesNotExist:
