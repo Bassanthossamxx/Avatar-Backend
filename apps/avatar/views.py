@@ -10,10 +10,8 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 
 from config.permissions import IsSuperUser
-from .models import Voice, Avatar, Context, BusinessAvatarConfig
+from .models import Avatar, Context, BusinessAvatarConfig
 from .serializers import (
-    VoiceSerializer,
-    VoiceCreateSerializer,
     AvatarSerializer,
     AvatarCreateSerializer,
     ContextSerializer,
@@ -26,37 +24,11 @@ from .serializers import (
 
 # AI ENGINEER ENDPOINTS (Superuser Only)
 
-# --- VOICE ENDPOINTS ---
-
-class VoiceListCreateView(ListCreateAPIView):
-    """
-    GET: List all voices
-    POST: Create a new voice (AI Engineer only)
-    """
-    queryset = Voice.objects.all()
-    permission_classes = [IsAuthenticated, IsSuperUser]
-
-    def get_serializer_class(self):
-        if self.request.method == 'POST':
-            return VoiceCreateSerializer
-        return VoiceSerializer
-
-
-class VoiceDetailView(RetrieveUpdateDestroyAPIView):
-    """
-    GET/PUT/PATCH/DELETE: Manage a single voice (AI Engineer only)
-    """
-    queryset = Voice.objects.all()
-    serializer_class = VoiceSerializer
-    lookup_field = 'id'
-    permission_classes = [IsAuthenticated, IsSuperUser]
-
-
 # --- AVATAR ENDPOINTS ---
 
 class AvatarListCreateView(ListCreateAPIView):
     """
-    GET: List all avatars with their default voices
+    GET: List all avatars with their voices
     POST: Create a new avatar (AI Engineer only)
     """
     queryset = Avatar.objects.all()
@@ -73,9 +45,13 @@ class AvatarDetailView(RetrieveUpdateDestroyAPIView):
     GET/PUT/PATCH/DELETE: Manage a single avatar (AI Engineer only)
     """
     queryset = Avatar.objects.all()
-    serializer_class = AvatarSerializer
     lookup_field = 'id'
     permission_classes = [IsAuthenticated, IsSuperUser]
+
+    def get_serializer_class(self):
+        if self.request.method in ['PUT', 'PATCH']:
+            return AvatarCreateSerializer
+        return AvatarSerializer
 
 
 # --- CONTEXT ENDPOINTS ---
@@ -147,7 +123,7 @@ class ContextUpdateView(UpdateAPIView):
 
 class DashboardAvatarListView(APIView):
     """
-    GET: List all avatars with their default voices.
+    GET: List all avatars with their voices.
     For dashboard to display available options.
     """
     permission_classes = [IsAuthenticated, IsSuperUser]
@@ -157,25 +133,13 @@ class DashboardAvatarListView(APIView):
         return Response(AvatarSerializer(avatars, many=True).data)
 
 
-class DashboardVoiceListView(APIView):
-    """
-    GET: List all available voices.
-    For dashboard to display available options.
-    """
-    permission_classes = [IsAuthenticated, IsSuperUser]
-
-    def get(self, request):
-        voices = Voice.objects.all()
-        return Response(VoiceSerializer(voices, many=True).data)
-
-
 class DashboardAvatarConfigView(APIView):
     """
-    Dashboard endpoint to get/update avatar + voice selection only.
+    Dashboard endpoint to get/update avatar selection only.
     Context is NOT managed here - only by AI Engineer.
 
     GET: Get current config by business_id
-    POST: Update avatar + voice selection (context must already exist)
+    POST: Update avatar selection (context must already exist)
     """
     permission_classes = [IsAuthenticated, IsSuperUser]
 
@@ -189,7 +153,7 @@ class DashboardAvatarConfigView(APIView):
 
         try:
             config = BusinessAvatarConfig.objects.select_related(
-                'avatar', 'voice', 'business'
+                'avatar', 'avatar__voice', 'business'
             ).get(business_id=business_id)
             return Response(BusinessAvatarConfigSerializer(config).data)
         except BusinessAvatarConfig.DoesNotExist:
@@ -200,21 +164,14 @@ class DashboardAvatarConfigView(APIView):
 
     def post(self, request):
         """
-        Update avatar + voice selection only.
+        Update avatar selection only.
         Context must already be set by AI Engineer.
         """
-        # Only accept business_id + avatar_id; voice is optional.
-        # Also accept "voice" as an alias for "voice_id".
-        incoming_voice = request.data.get('voice_id', None)
-        if incoming_voice is None:
-            incoming_voice = request.data.get('voice', None)
-
+        # Only accept business_id + avatar_id.
         payload = {
             'business_id': request.data.get('business_id', None),
             'avatar_id': request.data.get('avatar_id', None),
         }
-        if 'voice_id' in request.data or 'voice' in request.data:
-            payload['voice_id'] = incoming_voice
 
         # Validate required fields and PKs with DRF-style errors.
         validation_serializer = BusinessAvatarConfigCreateSerializer(data=payload)

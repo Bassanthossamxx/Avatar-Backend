@@ -2,39 +2,15 @@ from django.db import models
 from apps.business.models import Business
 
 
-class Voice(models.Model):
-    """
-    Voice model - Standalone, managed by AI Engineer only.
-    Each voice can be marked as default.
-    """
-    GENDER_CHOICES = [
-        ('male', 'Male'),
-        ('female', 'Female'),
-    ]
-
-    uuid_heygen = models.CharField(max_length=255, unique=True)
-    name = models.CharField(max_length=255)
-    language = models.CharField(max_length=10)
-    gender = models.CharField(max_length=10, choices=GENDER_CHOICES)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        db_table = 'voices'
-        ordering = ['name']
-
-    def __str__(self):
-        return f"{self.name} ({self.language})"
-
-
 class Avatar(models.Model):
     """
     Avatar model - Global, managed by AI Engineer only.
-    No default voice is stored on avatar.
-    Voice selection is optional and configured per business in BusinessAvatarConfig.
+    Voice UUID is stored on the avatar and returned with avatar selection.
     """
     uuid_heygen = models.CharField(max_length=255, unique=True)
     name = models.CharField(max_length=255)
     preview_url = models.CharField(max_length=500, blank=True)
+    voice_uuid_heygen = models.CharField(max_length=255, blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -71,7 +47,7 @@ class BusinessAvatarConfig(models.Model):
     """
     Business Avatar Configuration - Selection layer.
     - One config per business (OneToOne)
-    - Avatar + Voice selected by dashboard (superuser)
+    - Avatar selected by dashboard (superuser)
     - Context is managed separately on the Business model.
     """
     business = models.OneToOneField(
@@ -82,12 +58,6 @@ class BusinessAvatarConfig(models.Model):
     avatar = models.ForeignKey(
         Avatar,
         on_delete=models.PROTECT
-    )
-    voice = models.ForeignKey(
-        Voice,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True
     )
     updated_at = models.DateTimeField(auto_now=True)
 
