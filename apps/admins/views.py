@@ -96,8 +96,13 @@ class AdminUpdateDeleteView(APIView):
     # UPDATE (PUT)
     def put(self, request):
         admin_id = request.data.get("id")
-        if not admin_id:
+        if not admin_id or admin_id == 'undefined':
             return Response({"detail": "id is required"}, status=400)
+
+        try:
+            admin_id = int(admin_id)
+        except (ValueError, TypeError):
+            return Response({"detail": "Invalid id format"}, status=400)
 
         admin = get_object_or_404(BusinessAdmin, id=admin_id)
 
@@ -112,8 +117,13 @@ class AdminUpdateDeleteView(APIView):
     # DELETE Admin
     def delete(self, request):
         admin_id = request.data.get("id")
-        if not admin_id:
+        if not admin_id or admin_id == 'undefined':
             return Response({"detail": "id is required"}, status=400)
+
+        try:
+            admin_id = int(admin_id)
+        except (ValueError, TypeError):
+            return Response({"detail": "Invalid id format"}, status=400)
 
         admin = BusinessAdmin.objects.filter(id=admin_id).first()
         if not admin:
