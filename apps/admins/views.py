@@ -275,6 +275,6 @@ class AdminListView(APIView):
             admins = admins.filter(business_id=business_id)
 
         data = list(
-            admins.order_by("email").values("email", "business_id")
+            admins.order_by("email").values("id", "email", "business_id")
         )
         return Response(data, status=200)
