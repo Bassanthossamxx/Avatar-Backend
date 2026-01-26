@@ -4,7 +4,7 @@ import uuid
 
 
 def business_logo_upload_to(instance, filename):
-    # Keep paths stable and avoid relying on instance.id (may be None on first save)
+    # Legacy helper kept for migration compatibility (0003_business_logo.py).
     return f"business_logos/{uuid.uuid4().hex}/{filename}"
 
 
@@ -41,11 +41,11 @@ class Business(models.Model):  # tenant
     category = models.CharField(max_length=50, choices=Category.choices, default=Category.OTHER)
     max_admins = models.PositiveIntegerField(default=1)
 
-    logo = models.ImageField(
-        upload_to=business_logo_upload_to,
-        blank=True,
-        null=True,
-    )
+    # Store logo file contents directly in the database instead of filesystem
+    logo_file_name = models.CharField(max_length=255, blank=True)
+    logo_content = models.BinaryField(null=True, blank=True)
+    logo_content_type = models.CharField(max_length=100, blank=True)
+    logo_size_bytes = models.BigIntegerField(null=True, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -1,6 +1,10 @@
 from rest_framework import serializers
 from .models import Business, BusinessPayment, Client
 from apps.admins.serializers import AdminSerializer
+import base64
+import mimetypes
+
+from PIL import Image
 
 
 def _build_absolute_media_url(request, url: str | None) -> str | None:
@@ -9,6 +13,20 @@ def _build_absolute_media_url(request, url: str | None) -> str | None:
     if request is None:
         return url
     return request.build_absolute_uri(url)
+
+
+def _build_business_logo_data_url(obj: Business) -> str | None:
+    if not obj.logo_content:
+        return None
+
+    content_type = (obj.logo_content_type or "").strip()
+    if not content_type:
+        content_type, _ = mimetypes.guess_type(obj.logo_file_name or "")
+    if not content_type:
+        content_type = "application/octet-stream"
+
+    encoded = base64.b64encode(obj.logo_content).decode("ascii")
+    return f"data:{content_type};base64,{encoded}"
 
 
 # Client Serializer
@@ -51,10 +69,7 @@ class BusinessListSerializer(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
-        return _build_absolute_media_url(
-            self.context.get("request"),
-            obj.logo.url if obj.logo else None,
-        )
+        return _build_business_logo_data_url(obj)
 
     class Meta:
         model = Business
@@ -75,10 +90,7 @@ class BusinessMiniSerializer(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
-        return _build_absolute_media_url(
-            self.context.get("request"),
-            obj.logo.url if obj.logo else None,
-        )
+        return _build_business_logo_data_url(obj)
 
     class Meta:
         model = Business
@@ -125,10 +137,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
     heygen_api_key = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
-        return _build_absolute_media_url(
-            self.context.get("request"),
-            obj.logo.url if obj.logo else None,
-        )
+        return _build_business_logo_data_url(obj)
 
     class Meta:
         model = Business
@@ -184,6 +193,9 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
 
 # Business Create / Update Serializer
 class BusinessCreateSerializer(serializers.ModelSerializer):
+    # Upload logo as multipart/form-data. Stored in DB (content + metadata).
+    logo = serializers.FileField(write_only=True, required=False, allow_null=True)
+
     class Meta:
         model = Business
         fields = [
@@ -201,3 +213,82 @@ class BusinessCreateSerializer(serializers.ModelSerializer):
             'max_admins',
             'logo',
         ]
+
+    def validate_logo(self, file):
+        if file is None:
+            return None
+
+        content_type = getattr(file, "content_type", "") or ""
+        allowed = {"image/png", "image/jpeg", "image/webp", "image/gif"}
+        if content_type not in allowed:
+            raise serializers.ValidationError(
+                f"Invalid logo type. Allowed: {', '.join(sorted(allowed))}."
+            )
+
+        max_bytes = 5 * 1024 * 1024
+        size = getattr(file, "size", None)
+        if size is not None and size > max_bytes:
+            raise serializers.ValidationError("Logo too large (max 5MB).")
+
+        # Verify bytes are a real image (best-effort).
+        try:
+            file.seek(0)
+            Image.open(file).verify()
+        except Exception:
+            raise serializers.ValidationError("Invalid image file.")
+        finally:
+            try:
+                file.seek(0)
+            except Exception:
+                pass
+
+        return file
+
+    def _apply_logo(self, instance: Business, file):
+        if file is None:
+            instance.logo_file_name = ""
+            instance.logo_content = None
+            instance.logo_content_type = ""
+            instance.logo_size_bytes = None
+            return
+
+        file_bytes = file.read()
+        instance.logo_file_name = getattr(file, "name", "") or ""
+        instance.logo_content_type = getattr(file, "content_type", "") or ""
+        instance.logo_content = file_bytes
+        instance.logo_size_bytes = len(file_bytes)
+
+    def create(self, validated_data):
+        logo_file = validated_data.pop("logo", None)
+        instance = Business.objects.create(**validated_data)
+        if logo_file is not None:
+            self._apply_logo(instance, logo_file)
+            instance.save(update_fields=[
+                "logo_file_name",
+                "logo_content",
+                "logo_content_type",
+                "logo_size_bytes",
+            ])
+        return instance
+
+    def update(self, instance, validated_data):
+        logo_file = validated_data.pop("logo", serializers.empty)
+        instance = super().update(instance, validated_data)
+
+        # If logo provided (even null), apply it.
+        if logo_file is not serializers.empty:
+            self._apply_logo(instance, logo_file)
+            instance.save(update_fields=[
+                "logo_file_name",
+                "logo_content",
+                "logo_content_type",
+                "logo_size_bytes",
+            ])
+
+        return instance
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Return logo as data URL string (not the uploaded file object)
+        data["logo"] = _build_business_logo_data_url(instance)
+        return data
