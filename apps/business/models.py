@@ -1,5 +1,11 @@
 from django.db import models
 from django.utils import timezone
+import uuid
+
+
+def business_logo_upload_to(instance, filename):
+    # Keep paths stable and avoid relying on instance.id (may be None on first save)
+    return f"business_logos/{uuid.uuid4().hex}/{filename}"
 
 
 class Category(models.TextChoices):
@@ -34,6 +40,12 @@ class Business(models.Model):  # tenant
     address = models.CharField(max_length=255, blank=True)
     category = models.CharField(max_length=50, choices=Category.choices, default=Category.OTHER)
     max_admins = models.PositiveIntegerField(default=1)
+
+    logo = models.ImageField(
+        upload_to=business_logo_upload_to,
+        blank=True,
+        null=True,
+    )
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

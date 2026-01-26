@@ -3,6 +3,7 @@ from rest_framework.generics import (
     RetrieveUpdateDestroyAPIView
 )
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.shortcuts import get_object_or_404
 
 from config.permissions import IsSuperUser
@@ -20,6 +21,7 @@ from .serializers import (
 class BusinessListCreateView(ListCreateAPIView):
     queryset = Business.objects.all().order_by('name_en')
     permission_classes = [IsAuthenticated, IsSuperUser]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_serializer_class(self):
         if self.request.method == 'GET':
@@ -32,6 +34,7 @@ class BusinessDetailView(RetrieveUpdateDestroyAPIView):
     queryset = Business.objects.all()
     lookup_field = 'id'
     permission_classes = [IsAuthenticated, IsSuperUser]
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
 
     def get_serializer_class(self):
         if self.request.method == 'GET':

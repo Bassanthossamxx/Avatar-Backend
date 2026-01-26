@@ -3,6 +3,14 @@ from .models import Business, BusinessPayment, Client
 from apps.admins.serializers import AdminSerializer
 
 
+def _build_absolute_media_url(request, url: str | None) -> str | None:
+    if not url:
+        return None
+    if request is None:
+        return url
+    return request.build_absolute_uri(url)
+
+
 # Client Serializer
 
 class ClientSerializer(serializers.ModelSerializer):
@@ -40,17 +48,49 @@ class ClientSerializer(serializers.ModelSerializer):
 
 # Business List Serializer
 class BusinessListSerializer(serializers.ModelSerializer):
+    logo = serializers.SerializerMethodField()
+
+    def get_logo(self, obj):
+        return _build_absolute_media_url(
+            self.context.get("request"),
+            obj.logo.url if obj.logo else None,
+        )
+
     class Meta:
         model = Business
         fields = [
             'id',
             'name_en',
             'name_ar',
+            'logo',
             'category',
             'country',
             'city',
             'domain_url',
             'max_admins',
+        ]
+
+
+class BusinessMiniSerializer(serializers.ModelSerializer):
+    logo = serializers.SerializerMethodField()
+
+    def get_logo(self, obj):
+        return _build_absolute_media_url(
+            self.context.get("request"),
+            obj.logo.url if obj.logo else None,
+        )
+
+    class Meta:
+        model = Business
+        fields = [
+            'id',
+            'name_en',
+            'name_ar',
+            'logo',
+            'category',
+            'country',
+            'city',
+            'domain_url',
         ]
 
 
@@ -77,11 +117,18 @@ class BusinessPaymentSerializer(serializers.ModelSerializer):
 
 # Business Detail Serializer
 class BusinessDetailSerializer(serializers.ModelSerializer):
+    logo = serializers.SerializerMethodField()
     payments = serializers.SerializerMethodField()
     clients = ClientSerializer(many=True, read_only=True)
     admins = AdminSerializer(many=True, read_only=True)
     avatarconfig = serializers.SerializerMethodField()
     heygen_api_key = serializers.SerializerMethodField()
+
+    def get_logo(self, obj):
+        return _build_absolute_media_url(
+            self.context.get("request"),
+            obj.logo.url if obj.logo else None,
+        )
 
     class Meta:
         model = Business
@@ -99,6 +146,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
             'address',
             'category',
             'max_admins',
+            'logo',
             'created_at',
             'updated_at',
             'payments',
@@ -151,4 +199,5 @@ class BusinessCreateSerializer(serializers.ModelSerializer):
             'address',
             'category',
             'max_admins',
+            'logo',
         ]

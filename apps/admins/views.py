@@ -213,9 +213,23 @@ class AdminLoginView(APIView):
                 "email": admin.email,
                 "business": admin.business_id,
             },
+            "business": None,
+            "business_logo": None,
             "avatarconfig": avatarconfig,
             "heygen_api_key": heygen_api_key,
         }
+
+        # Business details for frontend convenience (includes logo)
+        try:
+            from apps.business.serializers import BusinessMiniSerializer
+            payload["business"] = BusinessMiniSerializer(
+                admin.business,
+                context={"request": request},
+            ).data
+            payload["business_logo"] = payload["business"].get("logo") if payload["business"] else None
+        except Exception:
+            payload["business"] = None
+            payload["business_logo"] = None
         # Keep context provisioning details out of the API response.
         # They are logged server-side to avoid returning noisy/null fields.
         return Response(payload, status=200)
