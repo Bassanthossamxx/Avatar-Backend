@@ -1,32 +1,19 @@
 from rest_framework import serializers
 from .models import Business, BusinessPayment, Client
 from apps.admins.serializers import AdminSerializer
-import base64
-import mimetypes
+from django.urls import reverse
 
 from PIL import Image
 
 
-def _build_absolute_media_url(request, url: str | None) -> str | None:
-    if not url:
-        return None
-    if request is None:
-        return url
-    return request.build_absolute_uri(url)
-
-
-def _build_business_logo_data_url(obj: Business) -> str | None:
+def _build_business_logo_url(request, obj: Business) -> str | None:
     if not obj.logo_content:
         return None
 
-    content_type = (obj.logo_content_type or "").strip()
-    if not content_type:
-        content_type, _ = mimetypes.guess_type(obj.logo_file_name or "")
-    if not content_type:
-        content_type = "application/octet-stream"
-
-    encoded = base64.b64encode(obj.logo_content).decode("ascii")
-    return f"data:{content_type};base64,{encoded}"
+    path = reverse("business:business-logo", kwargs={"id": obj.id})
+    if request is None:
+        return path
+    return request.build_absolute_uri(path)
 
 
 # Client Serializer
@@ -69,7 +56,7 @@ class BusinessListSerializer(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
-        return _build_business_logo_data_url(obj)
+        return _build_business_logo_url(self.context.get("request"), obj)
 
     class Meta:
         model = Business
@@ -90,7 +77,7 @@ class BusinessMiniSerializer(serializers.ModelSerializer):
     logo = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
-        return _build_business_logo_data_url(obj)
+        return _build_business_logo_url(self.context.get("request"), obj)
 
     class Meta:
         model = Business
@@ -137,7 +124,7 @@ class BusinessDetailSerializer(serializers.ModelSerializer):
     heygen_api_key = serializers.SerializerMethodField()
 
     def get_logo(self, obj):
-        return _build_business_logo_data_url(obj)
+        return _build_business_logo_url(self.context.get("request"), obj)
 
     class Meta:
         model = Business
@@ -289,6 +276,6 @@ class BusinessCreateSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        # Return logo as data URL string (not the uploaded file object)
-        data["logo"] = _build_business_logo_data_url(instance)
+        # Return logo as a real URL
+        data["logo"] = _build_business_logo_url(self.context.get("request"), instance)
         return data

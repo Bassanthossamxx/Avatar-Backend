@@ -4,7 +4,12 @@ from rest_framework.generics import (
 )
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status
 from django.shortcuts import get_object_or_404
+from django.http import HttpResponse
+from django.utils.http import http_date
 
 from config.permissions import IsSuperUser
 from .models import Business, BusinessPayment, Client
@@ -15,6 +20,39 @@ from .serializers import (
     BusinessPaymentSerializer,
     ClientSerializer
 )
+
+
+class BusinessLogoView(APIView):
+    # Logo is typically public; keep unauthenticated for easy <img src="..."> usage.
+    permission_classes = []
+    authentication_classes = []
+
+    def get(self, request, id: int):
+        business = get_object_or_404(Business, id=id)
+
+        if not business.logo_content:
+            return Response({"detail": "Logo not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        updated_ts = int(getattr(business.updated_at, "timestamp", lambda: 0)())
+        size = business.logo_size_bytes or len(business.logo_content)
+        etag = f'W/"{updated_ts}-{size}"'
+
+        if request.headers.get("If-None-Match") == etag:
+            not_modified = HttpResponse(status=304)
+            not_modified["ETag"] = etag
+            not_modified["Cache-Control"] = "public, max-age=3600"
+            not_modified["Last-Modified"] = http_date(updated_ts)
+            return not_modified
+
+        content_type = business.logo_content_type or "application/octet-stream"
+        resp = HttpResponse(business.logo_content, content_type=content_type)
+        resp["Cache-Control"] = "public, max-age=3600"
+        resp["ETag"] = etag
+        resp["Last-Modified"] = http_date(updated_ts)
+
+        filename = business.logo_file_name or "logo"
+        resp["Content-Disposition"] = f'inline; filename="{filename}"'
+        return resp
 
 
 # Business List + Create
