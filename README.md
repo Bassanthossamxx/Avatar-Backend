@@ -1,71 +1,92 @@
-# Avatar-Backend
-A scalable Django + pgvector backend for storing and retrieving business knowledge in vector form.
-This service is designed as the core knowledge engine powering AI avatars, chatbots, and smart kiosks in a multi-tenant SaaS platform.
+# Avatar Backend
 
-The backend exposes APIs for:
-- Storing embeddings (upsert)
-- Querying embeddings for relevant context
-- Managing business clients (tenants)
-- Linking kiosk devices to clients
-- Providing client-specific configuration to frontend apps
+The core backend of **AI Avatar**, a multi-tenant SaaS platform where businesses (restaurants, hotels, clinics and more) deploy interactive AI avatars on kiosks and apps. It manages businesses, admins and knowledge bases, configures each business's HeyGen avatar, and serves as the **pgvector store** that the [Avatar-AI](https://github.com/Bassanthossamxx/Avatar-AI) service uses for RAG.
 
-## Overview
+## Features
 
-Modern AI systems require fast and accurate access to structured business knowledge.
-This backend acts as the Vector Store Layer in the AI pipeline:
+- **Multi-tenant businesses:** bilingual (EN/AR) business profiles, logos, end clients and payment records, with every resource scoped to its business.
+- **Role-based access:** a platform superuser manages everything; business admins (with a per-business admin limit) log in with JWT and only access their own business's data.
+- **Knowledge base:** bilingual question templates, per-business answers and uploaded documents that the AI service turns into embeddings.
+- **Vector store (pgvector):** `insert` and `query` endpoints store 1536-dimension OpenAI embeddings per business and return the top-k most similar chunks.
+- **Avatar configuration:** HeyGen avatars and voices, one LiveAvatar context per business, and a per-business avatar config used by the kiosk app.
+- **API documentation:** OpenAPI schema with Swagger UI and ReDoc (drf-spectacular), plus integration docs in `docs/`.
+- **Deployment:** Dockerized with Gunicorn and WhiteNoise, auto-deployed to DigitalOcean App Platform on every push to `main`, with a `/health/` endpoint.
 
-1. AI Core extracts text from PDFs and documents
-2. AI Core generates embeddings
-3. Embeddings are upserted into this backend
-4. When a user asks a question, AI Core queries this service
-5. The service returns the most relevant content chunks
-6. AI Core uses them to generate accurate responses
+## Tech stack
 
-This backend is the central knowledge engine behind AI-powered kiosks or avatars.
+Python · Django 5 · Django REST Framework · SimpleJWT · PostgreSQL + pgvector · drf-spectacular · Docker · Gunicorn · DigitalOcean
 
-## Key Features
-
-### Vector Store (pgvector)
-- High-performance similarity search
-- Supports cosine, L2, and inner product
-- Fully compatible with NeonDB (serverless PostgreSQL)
-
-### Multi-Tenant (SaaS-Ready)
-- Each business (restaurant, hotel, hospital, etc.) has isolated data
-- Isolation via `client_id` and API keys
-- Each client uploads their own knowledge base
-
-### Built for AI Agents
-- Designed for real-time AI avatars, chatbots, and kiosk assistants
-- Backend handles only knowledge retrieval, not LLM processing
-
-### Secure and Production-Ready
-- API key authentication
-- Dockerized deployment
-- Gunicorn and Nginx setup
-- Production deployments on DigitalOcean
-- Supports NeonDB as the managed database layer
-
-## Tech Stack
-
-- Django + Django REST Framework
-- PostgreSQL (NeonDB)
-- pgvector extension
-- Docker, Gunicorn, Nginx
-- DigitalOcean deployment
-- Modular architecture for enterprise SaaS
-
-## Environment Variables
-
-Example `.env`:
+## Architecture
 
 ```
-
-DJANGO_SECRET_KEY=
-DATABASE_URL=
-DEBUG=False
-API_KEY_SECRET=
-ALLOWED_HOSTS=*
+Dashboard (superuser / business admins) ─┐
+Kiosk / Flutter app ─────────────────────┼──► Avatar Backend (Django REST)
+Avatar-AI service (FastAPI) ─────────────┘        │
+                                                  ▼
+                                    PostgreSQL + pgvector
 ```
 
+## Apps
 
+| App | Responsibility |
+|---|---|
+| `core` | Superuser auth: login, logout, profile, password change |
+| `business` | Businesses (tenants), logos, clients, payments |
+| `admins` | Business admins, admin login/logout, admin management |
+| `knowledge` | Question templates, answers, documents |
+| `vectors` | Embedding insert and similarity query |
+| `avatar` | HeyGen avatars, LiveAvatar contexts, per-business avatar config |
+
+## Main endpoints
+
+| Area | Endpoints |
+|---|---|
+| Auth | `POST /api/superuser/login/` · `POST /api/admin/login/` |
+| Businesses | `/api/dashboard/business/` · `/api/dashboard/clients/` · `/api/dashboard/business/payments/` |
+| Admins | `/api/dashboard/admins/` · `/api/dashboard/admin/create/` |
+| Knowledge | `/api/dashboard/knowledge/questions/` · `answers/` · `documents/` |
+| Vectors | `POST /ai/vectors/insert/` · `POST /ai/vectors/query/` |
+| Avatars | `/ai/avatars/` · `/ai/contexts/` · `/api/dashboard/avatar/config/` |
+
+Full interactive docs: `/api/docs/` (Swagger) and `/api/redoc/`.
+
+## Getting started
+
+```bash
+git clone https://github.com/Bassanthossamxx/Avatar-Backend.git
+cd Avatar-Backend
+cp .env.example .env     # set DATABASE_URL and SECRET_KEY
+```
+
+The database must have the `vector` extension enabled. Without `DATABASE_URL`, the app falls back to SQLite, which is fine for exploring the non-vector APIs.
+
+**Run with Docker**
+
+```bash
+docker compose up --build
+```
+
+**Or locally**
+
+```bash
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
+```
+
+Then open http://localhost:8000/api/docs/.
+
+## Example: vector query
+
+```bash
+curl -X POST http://localhost:8000/ai/vectors/query/ \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d '{"business_id": 26, "query_vector": [0.012, -0.034, ...], "top_k": 3}'
+```
+
+## Docs
+
+See the [`docs/`](docs/) folder for the ERD, API documentation for the dashboard, knowledge base and vector APIs, and the AI context and avatar flow.
